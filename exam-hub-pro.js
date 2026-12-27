@@ -1,5 +1,5 @@
-/* Astral Exam Hub Pro — 20 Features + Image Studio
- * Clean rebuild: Zero hardcoded secrets. Routes AI via https://forge-proxy.onrender.com
+/* Astral Exam Hub Pro — 20 Features + Image Studio (clean rebuild)
+ * Zero hardcoded private API keys. All AI/papers route via https://forge-proxy.onrender.com
  */
 (function () {
   "use strict";
@@ -32,11 +32,8 @@
   async function fetchT(url, opts = {}, ms = 25000) {
     const ctrl = new AbortController();
     const id = setTimeout(() => ctrl.abort(), ms);
-    try {
-      return await fetch(url, { ...opts, signal: ctrl.signal });
-    } finally {
-      clearTimeout(id);
-    }
+    try { return await fetch(url, { ...opts, signal: ctrl.signal }); }
+    finally { clearTimeout(id); }
   }
 
   async function aiAsk(prompt, system) {
@@ -45,13 +42,8 @@
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        message: prompt,
-        prompt,
-        system: sys,
-        messages: [
-          { role: "system", content: sys },
-          { role: "user", content: prompt },
-        ],
+        message: prompt, prompt, system: sys,
+        messages: [{ role: "system", content: sys }, { role: "user", content: prompt }],
       }),
     });
     const j = await r.json().catch(() => ({}));
@@ -73,7 +65,7 @@
       const detail = j.errors ? j.errors.map(e => `${e.provider}: ${e.error}`).join("; ") : (j.error || `HTTP ${r.status}`);
       throw new Error(detail);
     }
-    return { url: j.url, provider: j.provider };
+    return { url: j.url, candidates: j.candidates || [], provider: j.provider };
   }
 
   function loadJSZip() {
@@ -81,8 +73,10 @@
     return new Promise((res, rej) => {
       const s = document.createElement("script");
       s.src = "https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js";
-      s.onload = () => res(window.JSZip);
+      const timer = setTimeout(() => rej(new Error("JSZip load timeout")), 8000);
+      s.onload = () => { clearTimeout(timer); res(window.JSZip); };
       s.onerror = () => {
+        clearTimeout(timer);
         const s2 = document.createElement("script");
         s2.src = "https://unpkg.com/jszip@3.10.1/dist/jszip.min.js";
         s2.onload = () => res(window.JSZip);
@@ -90,7 +84,6 @@
         document.head.appendChild(s2);
       };
       document.head.appendChild(s);
-      setTimeout(() => rej(new Error("JSZip load timeout")), 8000);
     });
   }
 
@@ -287,7 +280,7 @@
       return;
     }
 
-    /* 05 — FLASHCARDS (Real SM-2) */
+    /* 05 — FLASHCARDS (REAL SM-2) */
     if (id === "05") {
       const cards = readLS(LS.cards, [{ q: "Derivative of $\\ln(x)$?", a: "$\\frac{1}{x}$", interval: 1, ease: 2.5, due: Date.now() }]);
       const due = cards.filter(c => !c.due || c.due <= Date.now()).length;
@@ -306,7 +299,7 @@
       p.querySelectorAll("[data-grade]").forEach(btn => {
         btn.onclick = () => {
           const i = Number(btn.dataset.ci);
-          const g = Number(btn.dataset.grade); // 0 again, 1 hard, 2 good
+          const g = Number(btn.dataset.grade);
           const c = cards[i];
           const ease = c.ease || 2.5;
           const interval = c.interval || 1;
@@ -371,8 +364,7 @@
         const msg = document.getElementById("ahpForumMsg").value.trim().slice(0, 500);
         if (!msg) return;
         await fetchT(`${CFG.fbBase}/forum.json`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
+          method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ name, msg, ts: Date.now() }),
         });
         document.getElementById("ahpForumMsg").value = "";
@@ -509,7 +501,7 @@
       return;
     }
 
-    /* 17 — ORAL VIVA (Persisted) */
+    /* 17 — ORAL VIVA (persisted) */
     if (id === "17") {
       const history = readLS(LS.viva, []);
       p.innerHTML = `<h3>17 · AI Oral Viva</h3>
@@ -602,7 +594,7 @@
                 method: "POST", headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ name: f.name, url: j.secure_url, ts: Date.now() }),
               }).catch(() => {});
-              status.textContent = `Uploaded ${f.name} ✅`;
+              status.textContent = `Uploaded ${f.name}`;
             } else { status.textContent = `Failed: ${j.error?.message || "unknown"}`; }
           } catch (err) { status.textContent = `Error: ${err.message}`; }
         }
