@@ -4,37 +4,27 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
   <title>Astral Exam Hub</title>
-
-  <!-- Tailwind + Lucide -->
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-
-  <!-- Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet" />
-
-  <!-- MathJax config MUST load before MathJax itself -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400&family=JetBrains+Mono:wght@600;700&family=Great+Vibes&display=swap" rel="stylesheet" />
   <script src="./exam-hub-mathjax.js"></script>
   <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
-
-  <!-- Styles -->
   <link rel="stylesheet" href="./exam-hub-styles.css">
   <link rel="stylesheet" href="./exam-hub-pro.css">
 </head>
 <body>
-  <!-- ==================== GLOBAL OVERLAYS & TOAST ==================== -->
   <div id="scrollProgressBar"></div>
   <div id="nightFilterOverlay"></div>
-  <button id="scrollTopBtn" type="button" class="hidden fixed bottom-24 md:bottom-6 left-4 z-40 w-10 h-10 rounded-full btn-dark shadow-lg flex items-center justify-center opacity-90 hover:opacity-100" aria-label="Scroll to top">
-    <i data-lucide="arrow-up" class="w-4 h-4"></i>
-  </button>
+  <button id="scrollTopBtn" type="button" class="hidden fixed bottom-24 md:bottom-6 left-4 z-40 w-10 h-10 rounded-full btn-dark shadow-lg flex items-center justify-center opacity-90 hover:opacity-100" aria-label="Scroll to top"><i data-lucide="arrow-up" class="w-4 h-4"></i></button>
+
   <div id="toastStack" class="fixed bottom-24 md:bottom-5 right-3 sm:right-5 z-[90] flex flex-col gap-2 max-w-sm w-[calc(100vw-1.5rem)] pointer-events-none"></div>
 
-  <!-- ==================== FIRST-TIME PROFILE MODAL ==================== -->
+  <!-- FIRST-TIME PROFILE MODAL -->
   <div id="profileModal" class="hidden fixed inset-0 z-[70] bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4">
     <div class="card max-w-md w-full modal-sheet overflow-y-auto shadow-2xl">
       <div class="hero-panel rounded-b-none px-6 py-6" style="border-radius: 1.25rem 1.25rem 0 0; border: none; box-shadow: none;">
@@ -78,7 +68,7 @@
     </div>
   </div>
 
-  <!-- ==================== LIVE CAMERA MODAL ==================== -->
+  <!-- LIVE CAMERA MODAL -->
   <div id="cameraModal" class="hidden fixed inset-0 z-[80] bg-slate-950/95 backdrop-blur-md flex items-center justify-center p-4">
     <div class="rounded-3xl max-w-lg w-full overflow-hidden shadow-2xl border border-white/15" style="background: linear-gradient(170deg, #131a45, #070b26); color: #fff;">
       <div class="px-4 py-3 flex items-center justify-between border-b border-white/10">
@@ -106,7 +96,7 @@
     </div>
   </div>
 
-  <!-- ==================== PHOTO LIGHTBOX ==================== -->
+  <!-- PHOTO LIGHTBOX -->
   <div id="photoLightbox" class="hidden fixed inset-0 z-[85] bg-slate-950/95 backdrop-blur-md flex flex-col items-center justify-center p-3">
     <div class="w-full max-w-5xl flex items-center justify-between text-white pb-2 shrink-0 gap-2">
       <span id="lightboxCaption" class="text-xs sm:text-sm font-bold truncate">Photo Preview</span>
@@ -118,7 +108,7 @@
     <img id="lightboxImg" src="" alt="Preview" class="w-full flex-1 min-h-0 object-contain rounded-2xl" />
   </div>
 
-  <!-- ==================== GENERIC DETAIL MODAL ==================== -->
+  <!-- GENERIC DETAIL MODAL -->
   <div id="detailModal" class="hidden fixed inset-0 z-[65] bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-4">
     <div class="card max-w-2xl w-full modal-sheet flex flex-col overflow-hidden shadow-2xl">
       <div class="px-5 py-3.5 flex items-center justify-between shrink-0 text-white" style="background: linear-gradient(120deg, #070b26, #221058 60%, #0a3a5c);">
@@ -129,7 +119,7 @@
     </div>
   </div>
 
-  <!-- ==================== ELITE KSh 20 ACCESS MODAL ==================== -->
+  <!-- ELITE KSh 20 ACCESS MODAL -->
   <div id="elitePayModal" class="hidden fixed inset-0 z-[68] bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-4">
     <div class="card max-w-md w-full modal-sheet overflow-y-auto shadow-2xl">
       <div class="hero-panel rounded-b-none px-5 py-5 flex items-center justify-between" style="border-radius: 1.25rem 1.25rem 0 0; border: none; box-shadow: none;">
@@ -162,7 +152,7 @@
     </div>
   </div>
 
-  <!-- ==================== OUTLINE STUDIO MODAL ==================== -->
+  <!-- OUTLINE STUDIO MODAL -->
   <div id="topicModal" class="hidden fixed inset-0 z-[65] bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-2 sm:p-4">
     <div class="card w-full max-w-6xl h-[92dvh] flex flex-col overflow-hidden shadow-2xl">
       <div class="px-4 sm:px-6 py-3 flex items-center justify-between gap-2 shrink-0 text-white" style="background: linear-gradient(120deg, #070b26, #221058 60%, #0a3a5c);">
@@ -204,7 +194,7 @@
     </div>
   </div>
 
-  <!-- ==================== DESKTOP STICKY HEADER ==================== -->
+  <!-- STICKY HEADER -->
   <header class="app-chrome top-bar sticky top-0 z-40">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
       <button id="brandBtn" type="button" class="flex items-center gap-2.5 shrink-0 focus:outline-none">
@@ -237,10 +227,10 @@
     </div>
   </header>
 
-  <!-- ==================== MAIN CONTENT ==================== -->
+  <!-- MAIN CONTENT -->
   <main class="max-w-7xl mx-auto px-4 sm:px-6 pt-5 pb-6 space-y-6">
 
-    <!-- HOME -->
+    <!-- VIEW: HOME -->
     <section id="view-home" class="space-y-5">
       <div class="hero-panel p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
         <div class="flex items-center gap-4 min-w-0 relative z-10">
@@ -301,7 +291,7 @@
           <div id="homeSharedResources" class="space-y-3"></div>
           <div class="pt-1">
             <h2 class="text-base sm:text-lg font-extrabold t-ink">Live Revision Timeline</h2>
-            <p class="text-xs t-muted">Auto-posted weak-area questions with direct answers.</p>
+            <p class="text-xs t-muted">Auto-posted weak-area questions with direct answers. Tap Elaborate or tag @AI inside Comments.</p>
           </div>
           <div id="homeWeakChips" class="flex flex-wrap gap-1.5"></div>
           <div id="homeFeedContainer" class="space-y-3.5"></div>
@@ -322,7 +312,7 @@
       </div>
     </section>
 
-    <!-- EXAM HALL -->
+    <!-- VIEW: EXAM HALL -->
     <section id="view-hall" class="hidden space-y-6 max-w-6xl mx-auto">
       <div class="hero-panel p-6 sm:p-8 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div class="relative z-10 space-y-1.5">
@@ -331,7 +321,7 @@
             <span id="hallSignedInBadge" class="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-[10px] font-extrabold">1 Signed-In</span>
           </div>
           <h1 class="text-2xl sm:text-3xl font-extrabold">Exam Hall</h1>
-          <p class="text-xs sm:text-sm text-slate-200">Select Personal, Multi-User, or deep-reading ELITE assessments (KSh 20).</p>
+          <p class="text-xs sm:text-sm text-slate-200">Select Personal, Multi-User, or deep-reading ELITE assessments (KSh 20) tailored to your university.</p>
         </div>
       </div>
 
@@ -340,7 +330,7 @@
           <div class="space-y-2.5">
             <span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase" style="background: var(--brand-soft); color: var(--brand-ink);">Standard</span>
             <h2 class="text-lg font-extrabold t-ink">Personal Exam / CAT</h2>
-            <p class="text-xs t-muted leading-relaxed">Solo timed paper focused on the most predictable recurring questions.</p>
+            <p class="text-xs t-muted leading-relaxed">Solo timed paper focused on the most predictable recurring questions for your course and university.</p>
           </div>
           <button id="hallPersonalBtn" type="button" class="w-full btn-primary py-2.5 text-xs">Start Personal</button>
         </div>
@@ -348,7 +338,7 @@
           <div class="space-y-2.5">
             <span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-extrabold uppercase">Synchronized</span>
             <h2 class="text-lg font-extrabold t-ink">Multi-User Exam</h2>
-            <p class="text-xs t-muted leading-relaxed">Sit together with classmates in real time.</p>
+            <p class="text-xs t-muted leading-relaxed">Sit together with classmates in real time. Participant-only results, class mean, and 12-hour winner spotlight.</p>
           </div>
           <button id="hallMultiBtn" type="button" class="w-full btn-dark py-2.5 text-xs">Open Group Lobby</button>
         </div>
@@ -356,10 +346,10 @@
           <div class="space-y-2.5">
             <span class="px-2.5 py-1 rounded-full bg-amber-400 text-slate-950 text-[10px] font-extrabold uppercase">ELITE • KSh 20</span>
             <h2 class="text-lg font-extrabold t-ink flex items-center gap-1.5"><i data-lucide="crown" class="w-4 h-4 text-amber-500"></i> ELITE Exam</h2>
-            <p class="text-xs t-muted leading-relaxed">Conceptual synthesis, applied mastery, and thoughtful analysis.</p>
+            <p class="text-xs t-muted leading-relaxed">For learners who have read deeper — conceptual synthesis, applied mastery, and thoughtful analysis.</p>
           </div>
           <div class="grid grid-cols-2 gap-2">
-            <button id="hallElitePersonalBtn" type="button" class="py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold">Personal</button>
+            <button id="hallElitePersonalBtn" type="button" class="py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold" style="box-shadow: 0 10px 22px -10px rgba(245, 158, 11, 0.7);">Personal</button>
             <button id="hallEliteMultiBtn" type="button" class="btn-dark py-2.5 text-xs text-amber-300">Multi-User</button>
           </div>
         </div>
@@ -371,11 +361,11 @@
           <div><div class="text-xs font-extrabold t-ink">AI Study &amp; Readiness</div><div class="text-[11px] t-muted">Tutor, math validator, device check</div></div>
         </button>
         <button type="button" data-route="governance" class="card p-4 text-left hover:-translate-y-0.5 transition-transform flex items-center gap-3">
-          <div class="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 text-white bg-emerald-500"><i data-lucide="shield-check" class="w-5 h-5"></i></div>
+          <div class="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 text-white bg-emerald-500" style="box-shadow: 0 10px 22px -10px rgba(16, 185, 129, 0.7);"><i data-lucide="shield-check" class="w-5 h-5"></i></div>
           <div><div class="text-xs font-extrabold t-ink">AI Governance &amp; Security</div><div class="text-[11px] t-muted">Approvals, vault, audit logs, twin</div></div>
         </button>
         <button id="hallOpenAnalyticsBtn" type="button" class="card p-4 text-left hover:-translate-y-0.5 transition-transform flex items-center gap-3">
-          <div class="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 text-white bg-purple-500"><i data-lucide="bar-chart-3" class="w-5 h-5"></i></div>
+          <div class="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 text-white bg-purple-500" style="box-shadow: 0 10px 22px -10px rgba(168, 85, 247, 0.7);"><i data-lucide="bar-chart-3" class="w-5 h-5"></i></div>
           <div><div class="text-xs font-extrabold t-ink">AI Performance Analytics</div><div class="text-[11px] t-muted">Class mean, weak topics, pass rates</div></div>
         </button>
       </div>
@@ -383,8 +373,8 @@
       <div class="card p-5 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 class="text-sm font-extrabold t-ink flex items-center gap-2"><i data-lucide="file-check-2" class="w-4 h-4" style="color: var(--brand-ink);"></i> Structured Exam Generator (CAT 30 + Final 70)</h3>
-            <p class="text-[11px] t-muted mt-0.5">AI balances formats and scores exam quality.</p>
+            <h3 class="text-sm font-extrabold t-ink flex items-center gap-2"><i data-lucide="file-check-2" class="w-4 h-4" style="color: var(--brand-ink);"></i> Structured Exam Generator (CAT 30 + Final 70 = 100%)</h3>
+            <p class="text-[11px] t-muted mt-0.5">AI automatically balances formats (MCQ allowed only in CATs, except Mathematics), pulls from your uploaded documents, and scores exam quality.</p>
           </div>
           <label class="inline-flex items-center gap-1.5 text-[11px] font-bold t-ink cursor-pointer">
             <input id="bpUseUploads" type="checkbox" checked class="accent-blue-600" /> Use Uploaded Files
@@ -398,13 +388,13 @@
         </div>
         <div class="flex flex-wrap items-center gap-2 text-[11px] font-bold">
           <select id="bpMode" class="px-3 py-2 t-input text-xs font-bold">
-            <option value="combined">Full Suite: CAT (30%) + Final (70%)</option>
+            <option value="combined">Full Suite: CAT (30%) + Final (70%) = 100%</option>
             <option value="cat30">CAT Only (30 Marks)</option>
             <option value="final70">Final Exam Only (70 Marks)</option>
           </select>
           <select id="bpFormat" class="px-3 py-2 t-input text-xs font-bold">
-            <option value="auto">AI Auto-Choose Formats</option>
-            <option value="mcq">MCQs</option>
+            <option value="auto">AI Auto-Choose Formats (All 9)</option>
+            <option value="mcq">MCQs (CAT / Math only)</option>
             <option value="short">Short Answer</option>
             <option value="essay">Essay Questions</option>
             <option value="tf">True / False</option>
@@ -442,7 +432,7 @@
       </div>
     </section>
 
-    <!-- REQUEST PAPER -->
+    <!-- VIEW: REQUEST PAPER -->
     <section id="view-portal" class="hidden max-w-3xl mx-auto">
       <div class="card p-6 sm:p-8 space-y-5">
         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -451,7 +441,7 @@
             <h1 class="text-xl sm:text-2xl font-extrabold t-ink mt-1">Request Online Paper</h1>
             <p class="text-xs t-muted mt-0.5">Time limit and department are configured automatically.</p>
           </div>
-          <span id="reqDiffBadge" class="hidden px-3 py-1 rounded-full bg-amber-400 text-slate-950 text-[10px] font-extrabold uppercase">ELITE Deep-Reading</span>
+          <span id="reqDiffBadge" class="hidden px-3 py-1 rounded-full bg-amber-400 text-slate-950 text-[10px] font-extrabold uppercase" style="box-shadow: 0 8px 20px -8px rgba(245, 158, 11, 0.7);">ELITE Deep-Reading</span>
         </div>
         <form id="requestForm" class="space-y-4">
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -494,7 +484,7 @@
       </div>
     </section>
 
-    <!-- GROUP LOBBY -->
+    <!-- VIEW: GROUP LOBBY -->
     <section id="view-group" class="hidden max-w-5xl mx-auto space-y-5">
       <div>
         <div class="eyebrow">Multi-User Exams</div>
@@ -513,7 +503,7 @@
             </div>
             <div class="grid grid-cols-2 gap-2">
               <select id="hSem" class="px-3 py-2 t-input text-sm"><option value="Semester 1">Semester 1</option><option value="Semester 2">Semester 2</option></select>
-              <input id="hMinutes" type="number" min="1" max="1440" value="15" class="px-3.5 py-2 t-input text-sm" placeholder="Start in (min)" />
+              <input id="hMinutes" type="number" min="1" max="1440" value="15" title="Starts in minutes" class="px-3.5 py-2 t-input text-sm" placeholder="Start in (min)" />
             </div>
             <button type="submit" class="w-full btn-primary py-2.5 text-sm">Schedule &amp; Publish to Timeline</button>
           </form>
@@ -542,7 +532,7 @@
         </div>
         <div class="flex flex-wrap gap-2">
           <button id="lobbyCopyBtn" type="button" class="px-3.5 py-1.5 rounded-lg card-alt text-xs font-bold t-ink">Copy Link</button>
-          <button id="lobbyWaBtn" type="button" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold">WhatsApp Invite</button>
+          <button id="lobbyWaBtn" type="button" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold" style="box-shadow: 0 8px 20px -8px rgba(16, 185, 129, 0.7);">WhatsApp Invite</button>
           <button id="lobbyHostStartBtn" type="button" class="hidden px-4 py-1.5 rounded-lg bg-amber-500 text-slate-950 text-xs font-extrabold">Start Exam Now</button>
         </div>
         <div class="flex items-center justify-between p-3.5 rounded-xl card-alt">
@@ -552,16 +542,16 @@
       </div>
     </section>
 
-    <!-- ACTIVE PAPER & RESULTS -->
+    <!-- VIEW: ACTIVE PAPER & RESULTS -->
     <section id="view-paper" class="hidden space-y-4 max-w-4xl mx-auto">
       <div id="paperLoadingBox" class="hidden card p-12 text-center space-y-3">
         <div class="w-11 h-11 rounded-full animate-spin mx-auto" style="border: 4px solid var(--brand-soft); border-top-color: var(--brand);"></div>
-        <div id="paperLoadingText" class="text-sm font-bold t-ink">Preparing your paper…</div>
+        <div id="paperLoadingText" class="text-sm font-bold t-ink">Preparing your university paper…</div>
       </div>
 
       <div id="activeShell" class="hidden space-y-4">
         <div id="stageQuestions" class="space-y-4">
-          <div class="sticky top-[4.5rem] md:top-[4.5rem] z-30 text-white rounded-2xl px-4 py-3 shadow-xl flex items-center justify-center gap-3" style="background: linear-gradient(120deg, #070b26, #221058 55%, #0a3a5c); border: 1px solid rgba(148, 130, 255, 0.35);">
+          <div class="sticky top-[4.5rem] md:top-[4.5rem] z-30 text-white rounded-2xl px-4 py-3 shadow-xl flex items-center justify-center gap-3" style="background: linear-gradient(120deg, #070b26, #221058 55%, #0a3a5c); border: 1px solid rgba(148, 130, 255, 0.35); box-shadow: 0 16px 34px -14px rgba(5, 8, 22, 0.6);">
             <i data-lucide="timer" class="w-4 h-4 text-amber-400"></i>
             <span id="liveClock" class="font-mono-ui text-xl font-extrabold leading-none">00:00:00</span>
             <span id="examDoingBadge" class="hidden px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-[10px] font-extrabold">1 doing</span>
@@ -593,8 +583,8 @@
         </div>
 
         <div id="stageCountdown" class="hidden card p-10 text-center space-y-3">
-          <div class="text-5xl font-mono-ui font-extrabold" id="gradeCountNum">12</div>
-          <div class="text-sm font-bold t-ink">Marking your script…</div>
+          <div class="text-5xl font-mono-ui font-extrabold" id="gradeCountNum" style="background: linear-gradient(90deg, var(--brand), var(--brand2)); -webkit-background-clip: text; background-clip: text; color: transparent;">12</div>
+          <div class="text-sm font-bold t-ink">Marking your script &amp; building model solutions…</div>
         </div>
 
         <div id="stageResults" class="hidden space-y-4">
@@ -609,7 +599,7 @@
                 <div id="resScore" class="text-2xl font-display font-extrabold">0/0</div>
                 <div id="resPct" class="text-xs font-bold text-amber-300">0%</div>
               </div>
-              <div class="w-14 h-14 rounded-2xl bg-amber-400 text-slate-950 font-display text-3xl font-extrabold flex items-center justify-center" id="resGrade">A</div>
+              <div class="w-14 h-14 rounded-2xl bg-amber-400 text-slate-950 font-display text-3xl font-extrabold flex items-center justify-center" id="resGrade" style="box-shadow: 0 12px 26px -10px rgba(245, 158, 11, 0.8);">A</div>
             </div>
           </div>
 
@@ -639,7 +629,7 @@
       </div>
     </section>
 
-    <!-- USERS / LOUNGE -->
+    <!-- VIEW: USERS (KOALA THEME) -->
     <section id="view-users" class="hidden koala-theme max-w-3xl mx-auto flex flex-col gap-3">
       <div class="flex items-center justify-between gap-2 px-1">
         <div class="flex items-center gap-2 min-w-0">
@@ -666,14 +656,14 @@
       </div>
     </section>
 
-    <!-- STUDY PACKS -->
+    <!-- VIEW: STUDY PACKS -->
     <section id="view-packs" class="hidden space-y-5">
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
         <div class="lg:col-span-7 card p-5 sm:p-6 space-y-3">
           <div>
             <div class="eyebrow">Syllabus Library</div>
             <h1 class="text-lg font-extrabold t-ink mt-1">Study Packs</h1>
-            <p class="text-xs t-muted">Generate live syllabus study packs and open any outline in Outline Studio.</p>
+            <p class="text-xs t-muted">Generate live syllabus study packs and open any outline inside the split-pane Outline Studio.</p>
           </div>
           <form id="packGenForm" class="flex flex-col sm:flex-row gap-2.5">
             <input id="packTopicInput" type="text" required placeholder="Type subject or topic" class="flex-1 px-3.5 py-2.5 t-input text-sm" />
@@ -684,7 +674,7 @@
         <div class="lg:col-span-5 card p-5 sm:p-6 flex flex-col justify-between gap-3">
           <div>
             <h2 class="text-sm font-extrabold t-ink flex items-center gap-2"><i data-lucide="file-up" class="w-4 h-4 text-emerald-600"></i> Upload PDF / Photo Book</h2>
-            <p class="text-xs t-muted mt-0.5">Auto-renamed from content, added to Bookshelf.</p>
+            <p class="text-xs t-muted mt-0.5">Auto-renamed from its content, added to your Bookshelf with a cover, and shared cleanly on the Home timeline.</p>
           </div>
           <label class="flex items-center justify-center gap-2 px-4 py-3 rounded-xl border-2 border-dashed border-emerald-500/50 bg-emerald-500/5 hover:border-emerald-500 cursor-pointer text-xs font-bold text-emerald-700">
             <i data-lucide="upload" class="w-4 h-4"></i>
@@ -701,7 +691,7 @@
       <div id="packsGrid" class="grid grid-cols-1 xl:grid-cols-2 gap-4"></div>
     </section>
 
-    <!-- AI STUDY -->
+    <!-- VIEW: AI STUDY TAB -->
     <section id="view-study" class="hidden relative max-w-4xl mx-auto flex flex-col" style="height: calc(100dvh - 138px); min-height: 460px;">
       <div class="flex items-center justify-between gap-2 pb-2.5 shrink-0">
         <div class="flex items-center gap-2.5 min-w-0">
@@ -772,13 +762,13 @@
       </div>
     </section>
 
-    <!-- GOVERNANCE -->
+    <!-- VIEW: GOVERNANCE -->
     <section id="view-governance" class="hidden space-y-5 max-w-6xl mx-auto">
       <div class="hero-panel p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div class="relative z-10">
           <span class="text-[10px] font-bold uppercase tracking-[0.22em] text-amber-300">Command Center</span>
           <h1 class="text-xl sm:text-2xl font-extrabold mt-0.5">AI Exam Governance &amp; Security</h1>
-          <p class="text-xs text-slate-200 mt-0.5">Two-person approvals, secure vault, digital twin, analytics, audit logs.</p>
+          <p class="text-xs text-slate-200 mt-0.5">Two-person approvals, secure release vault, digital twin simulator, performance analytics, and tamper-evident audit logs.</p>
         </div>
         <button id="govExportAuditBtn" type="button" class="relative z-10 px-4 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold shrink-0 border border-white/25">Export Audit Log</button>
       </div>
@@ -820,7 +810,7 @@
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 class="text-sm font-extrabold t-ink flex items-center gap-1.5"><i data-lucide="cpu" class="w-4 h-4 text-purple-600"></i> AI Examination Digital Twin</h3>
-              <p class="text-[11px] t-muted">Simulates a virtual cohort of students attempting an exam before real students sit it.</p>
+              <p class="text-[11px] t-muted">Simulates a virtual cohort of students attempting an exam before real students sit it — predicts mean score, pass rate, bottlenecks, and fairness.</p>
             </div>
             <button id="runTwinBtn" type="button" class="btn-primary px-4 py-2 text-xs">Run Digital Twin Simulation</button>
           </div>
@@ -901,16 +891,15 @@
       </div>
     </section>
 
-    <!-- WORKSPACE DRAWER -->
     <div id="workspaceDrawer" class="hidden ws-drawer card flex flex-col overflow-hidden">
       <div class="px-3.5 py-2.5 border-b flex items-center justify-between" style="border-color: var(--border); background: var(--surface-alt);">
         <span class="text-xs font-extrabold t-ink flex items-center gap-1.5"><i data-lucide="notebook-pen" class="w-4 h-4" style="color: var(--brand-ink);"></i> Personal Exam Workspace</span>
         <button type="button" onclick="document.getElementById('workspaceDrawer').classList.add('hidden')" class="text-xs font-bold t-muted">Close</button>
       </div>
-      <textarea id="wsNotesArea" class="flex-1 p-3 bg-transparent text-xs t-ink outline-none resize-none font-mono" placeholder="Private scratchpad (auto-saved locally, cleared on submit)…"></textarea>
+      <textarea id="wsNotesArea" class="flex-1 p-3 bg-transparent text-xs t-ink outline-none resize-none font-mono" placeholder="Private scratchpad for calculations, outlines, and permitted formulas (auto-saved locally, cleared on submit)…"></textarea>
     </div>
 
-    <!-- SETTINGS -->
+    <!-- VIEW: SETTINGS -->
     <section id="view-settings" class="hidden space-y-4 max-w-2xl mx-auto">
       <div class="card p-5 space-y-4">
         <h2 class="text-sm font-extrabold t-ink flex items-center gap-2"><i data-lucide="user-cog" class="w-4 h-4" style="color: var(--brand-ink);"></i> Profile</h2>
@@ -982,28 +971,53 @@
     </section>
   </main>
 
-  <!-- ==================== MOBILE BOTTOM NAV ==================== -->
+  <!-- MOBILE BOTTOM NAV -->
   <nav class="app-chrome bottom-nav md:hidden fixed bottom-0 inset-x-0 z-40 grid grid-cols-6 text-[10px] font-semibold px-1.5 py-1.5" aria-label="Mobile">
     <button type="button" data-route="home" class="mob-btn active py-2 flex flex-col items-center gap-0.5"><i data-lucide="home" class="w-5 h-5"></i><span>Home</span></button>
     <button type="button" data-route="hall" class="mob-btn py-2 flex flex-col items-center gap-0.5"><i data-lucide="building-2" class="w-5 h-5"></i><span>Hall</span></button>
     <button type="button" data-route="study" class="mob-btn py-2 flex flex-col items-center gap-0.5"><i data-lucide="sparkles" class="w-5 h-5"></i><span>AI Study</span></button>
     <button type="button" data-route="users" class="mob-btn py-2 flex flex-col items-center gap-0.5"><i data-lucide="messages-square" class="w-5 h-5"></i><span>Users</span></button>
-    <button type="button" data-route="packs" class="mob-btn py-2 flex flex-col items-center gap-0.5"><i data-lucide="library" class="w-5 h-5"></i><span>Packs</span></button>
+    <button type="button" data-route="packs" class="mob-btn py-2 flex flex-col items-center gap-0.5"><i data-lucide="book-open" class="w-5 h-5"></i><span>Packs</span></button>
     <button type="button" data-route="settings" class="mob-btn py-2 flex flex-col items-center gap-0.5"><i data-lucide="settings" class="w-5 h-5"></i><span>More</span></button>
   </nav>
 
-  <!-- ==================== SCRIPTS (Correct Order) ==================== -->
   <script src="./exam-hub-core.js"></script>
+
+  <div id="readonlyPaperModal" class="hidden fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5">
+    <div class="card w-full max-w-2xl max-h-[88dvh] flex flex-col overflow-hidden">
+      <div class="px-4 py-3 border-b flex items-center justify-between gap-2 shrink-0" style="border-color: var(--border);">
+        <div class="min-w-0">
+          <h3 id="roPaperTitle" class="text-sm font-extrabold t-ink truncate">Past Paper</h3>
+          <div class="text-[10px] font-bold t-muted">Read-only archive • Cannot be edited</div>
+        </div>
+        <button type="button" onclick="document.getElementById('readonlyPaperModal').classList.add('hidden')" class="px-3 py-1 rounded-lg card-alt text-xs font-bold t-ink">Close</button>
+      </div>
+      <div id="roPaperBody" class="flex-1 overflow-y-auto p-4 sm:p-5 text-xs leading-relaxed t-ink whitespace-pre-wrap select-text"></div>
+    </div>
+  </div>
+
+  <div id="fbChatOverlay" class="hidden fixed inset-0 z-50 flex flex-col" style="background: var(--bg);">
+    <div class="px-4 py-3 border-b flex items-center gap-3 shrink-0" style="background: var(--surface); border-color: var(--border);">
+      <button id="fbChatBackBtn" type="button" class="px-3 py-1.5 rounded-xl card-alt text-xs font-bold t-ink inline-flex items-center gap-1"><i data-lucide="arrow-left" class="w-4 h-4"></i> Back</button>
+      <div class="min-w-0">
+        <div id="fbChatTitle" class="text-sm font-extrabold t-ink truncate">Comments</div>
+        <div class="text-[10px] t-muted">Reply to AI Study or tag @AI for an instant answer</div>
+      </div>
+    </div>
+    <div id="fbChatBody" class="flex-1 overflow-y-auto p-4 space-y-3 max-w-3xl w-full mx-auto"></div>
+    <form id="fbChatForm" class="p-3 border-t max-w-3xl w-full mx-auto flex items-center gap-2 shrink-0" style="background: var(--surface); border-color: var(--border);">
+      <input id="fbChatInput" type="text" required autocomplete="off" placeholder="Write a comment or tag @AI…" class="flex-1 px-4 py-2.5 t-input text-sm rounded-full" />
+      <button type="submit" class="w-10 h-10 rounded-full btn-primary flex items-center justify-center shrink-0" aria-label="Send"><i data-lucide="send" class="w-4 h-4"></i></button>
+    </form>
+  </div>
+
   <script src="./exam-hub-features.js"></script>
   <script src="./exam-hub-modules.js"></script>
   <script src="./exam-hub-papers.js"></script>
   <script src="./exam-hub-pro.js"></script>
-  <script src="./forge-upgrades.js"></script>
-
-  <!-- Final Lucide icon render pass -->
   <script>
-    if (window.lucide?.createIcons) {
-      try { window.lucide.createIcons(); } catch (e) {}
+    if (window.lucide && typeof lucide.createIcons === 'function') {
+      try { lucide.createIcons(); } catch (e) {}
     }
   </script>
 </body>
