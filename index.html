@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
+  <title>Forge</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./forge-styles.css">
+  <link rel="stylesheet" href="./forge-studio.css">
+  <script>
+    window.MathJax = {
+      tex: { inlineMath: [['\\(','\\)'],['$','$']], displayMath: [['\\[','\\]'],['$$','$$']] },
+      svg: { fontCache: 'global' }
+    };
+  </script>
+  <script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+</head>
+<body class="empty-home">
+  <header class="topbar">
+    <div class="tb-left">
+      <button class="circle-btn subtle" onclick="toggleSidebar(true)" title="Menu">
+        <svg class="icon" viewBox="0 0 24 24"><line x1="4" y1="9" x2="20" y2="9"/><line x1="4" y1="15" x2="14" y2="15"/></svg>
+      </button>
+      <button class="brand-btn" onclick="switchNav('home')">
+        <span>Forge</span>
+        <span class="mode-badge">Agent</span>
+      </button>
+    </div>
+    <div class="tb-right">
+      <button class="circle-btn" onclick="newChatTab()" title="New chat">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="drawer-backdrop" id="drawerBackdrop" onclick="toggleSidebar(false)"></div>
+  <aside class="sidebar" id="sidebar">
+    <div class="sb-head">
+      <span class="sb-brand">Forge</span>
+      <button class="circle-btn" onclick="toggleSidebar(false)">
+        <svg class="icon" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="sb-search">
+      <svg class="icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <input placeholder="Search chats & sites..." />
+    </div>
+    <div class="sb-scroll">
+      <div class="sb-section">Navigation</div>
+      <button class="sb-item" onclick="newChatTab(); toggleSidebar(false)">New Chat</button>
+      <button class="sb-item" onclick="switchNav('chats'); toggleSidebar(false)">Chats</button>
+      <button class="sb-item" onclick="openExamHub(); toggleSidebar(false)">Exam Hub</button>
+      <button class="sb-item" onclick="switchNav('sites'); toggleSidebar(false)">Sites & Files</button>
+      <div class="sb-section">Workspace</div>
+      <button class="sb-item" onclick="window.ForgeStudio.openCLI(); toggleSidebar(false)">CLI</button>
+      <button class="sb-item" onclick="window.ForgeStudio.openGallery(); toggleSidebar(false)">Gallery</button>
+      <button class="sb-item" onclick="window.ForgeStudio.openMemory(); toggleSidebar(false)">Memory</button>
+    </div>
+    <div class="sb-footer">
+      <div style="display:flex;align-items:center;gap:10px;">
+        <div class="avatar">AT</div>
+        <div>
+          <div style="font-weight:600;font-size:13px;">Workspace</div>
+          <div style="font-size:11px;color:var(--fg-3);">Forge Agent</div>
+        </div>
+      </div>
+      <button class="new-fab" onclick="resetHome(); toggleSidebar(false)" title="New chat">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>
+      </button>
+    </div>
+  </aside>
+
+  <main class="workspace-scroll" id="scrollArea">
+    <section class="home-hero" id="homeHero">
+      <h1 class="hero-serif">What can I help with?</h1>
+      <div style="font-size:12px;color:var(--fg-3);text-align:center;">Forge developed by Astral Technologies</div>
+      <div class="agent-grid-card">
+        <div class="agent-grid-label">Agents</div>
+        <div class="agent-grid">
+          <button class="agent-tile" onclick="selectAgent('AI Sheets')"><svg class="icon" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg><span>AI Sheets</span></button>
+          <button class="agent-tile" onclick="selectAgent('Slides')"><svg class="icon" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8M12 18v3"/></svg><span>Slides</span></button>
+          <button class="agent-tile" onclick="selectAgent('Docs')"><svg class="icon" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg><span>Docs</span></button>
+          <button class="agent-tile" onclick="selectAgent('Research')"><svg class="icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><span>Research</span></button>
+          <button class="agent-tile featured" onclick="openExamHub()"><svg class="icon" viewBox="0 0 24 24"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg><span>Exam Hub</span></button>
+        </div>
+      </div>
+    </section>
+
+    <div class="page-wrap" id="feed"></div>
+
+    <section class="page-wrap hidden" id="chatsView">
+      <div class="chats-toolbar">
+        <div class="section-h">Chats</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button class="pill-btn" id="chatSelectToggle" onclick="toggleChatSelectMode()">Select</button>
+          <button class="pill-btn hidden" id="chatDeleteSelectedBtn" style="color:#f87171;" onclick="deleteSelectedChats()">Delete (0)</button>
+          <button class="pill-btn" style="color:#f87171;" onclick="clearAllChats()">Clear All</button>
+          <button class="pill-btn white" onclick="newChatTab()">New Chat</button>
+        </div>
+      </div>
+      <div id="chatsList" style="display:flex;flex-direction:column;gap:8px;"></div>
+    </section>
+
+    <section class="page-wrap hidden" id="sitesView">
+      <div class="chats-toolbar"><div class="section-h">Sites &amp; Files</div></div>
+      <div id="sitesList" style="display:flex;flex-direction:column;gap:8px;"></div>
+    </section>
+  </main>
+
+  <div class="composer-dock" id="composerDock">
+    <div class="enhance-popover hidden" id="attachMenu" style="width:205px;bottom:72px;">
+      <button class="enh-opt" onclick="document.getElementById('photoPickerInput').click(); hideAttachMenu();" style="justify-content:flex-start;gap:10px;">
+        <span style="width:30px;height:30px;border-radius:8px;background:rgba(59,130,246,0.14);color:#60a5fa;display:grid;place-items:center;flex-shrink:0;">
+          <svg class="icon" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+        </span>
+        <div><strong>Photos</strong><small>Select images</small></div>
+      </button>
+      <button class="enh-opt" onclick="document.getElementById('filePickerInput').click(); hideAttachMenu();" style="justify-content:flex-start;gap:10px;">
+        <span style="width:30px;height:30px;border-radius:8px;background:rgba(168,85,247,0.14);color:#c084fc;display:grid;place-items:center;flex-shrink:0;">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><polyline points="9 15 12 12 15 15"/></svg>
+        </span>
+        <div><strong>Files</strong><small>PDF, DOCX, TXT, XLSX…</small></div>
+      </button>
+    </div>
+    <div class="enhance-popover hidden" id="enhanceMenu">
+      <button class="enh-opt" onclick="setEnhanceLevel('Fast')"><div><strong>Fast</strong><small>Quick, direct output</small></div><span id="enhCheckFast" class="hidden" style="color:var(--emerald);">✓</span></button>
+      <button class="enh-opt" onclick="setEnhanceLevel('Standard')"><div><strong>Standard</strong><small>Clear, balanced refinement</small></div><span id="enhCheckStd" style="color:var(--emerald);">✓</span></button>
+      <button class="enh-opt" onclick="setEnhanceLevel('Enhanced')"><div><strong>Enhanced</strong><small>Deep, structured rewrite</small></div><span id="enhCheckEnh" class="hidden" style="color:var(--emerald);">✓</span></button>
+    </div>
+
+    <div class="slash-menu hidden" id="slashMenu">
+      <button class="slash-row" onclick="applySlash('/exam ')"><span class="slash-cmd">/exam</span><span style="color:var(--fg-3);">Open Exam Hub</span></button>
+    </div>
+
+    <div class="composer-box">
+      <div class="active-agent-row hidden" id="activeAgentRow"></div>
+      <div class="attachment-tray hidden" id="attachmentTray"></div>
+      <textarea id="promptInput" placeholder="Message Forge..." oninput="onComposerInput()" onkeydown="handleComposerKey(event)" onpaste="handlePaste(event)"></textarea>
+      <div class="composer-actions">
+        <div class="ca-left">
+          <button class="circle-btn" id="attachBtn" style="width:32px;height:32px;background:var(--bg-2);border-color:var(--line);" onclick="toggleAttachMenu(event)" title="Attach">
+            <svg class="icon" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          </button>
+          <input type="file" id="filePickerInput" multiple class="hidden" onchange="handlePickedFiles(this.files, 'file'); this.value='';" />
+          <input type="file" id="photoPickerInput" accept="image/*" multiple class="hidden" onchange="handlePickedFiles(this.files, 'photo'); this.value='';" />
+          <button class="enh-pill" id="enhanceBtn" onclick="toggleEnhanceMenu(event)">
+            <svg class="icon" style="width:13px;height:13px;" viewBox="0 0 24 24"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3L12 3Z"/></svg>
+            <span id="enhanceLabel">Standard</span>
+          </button>
+        </div>
+        <div class="ca-right">
+          <button class="send-btn" id="sendStopBtn" onclick="onSendOrStop()" title="Send">
+            <svg class="icon" viewBox="0 0 24 24" style="stroke-width:2.2;"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <nav class="bottom-nav">
+    <button class="bn-item active" data-bnav="home" onclick="switchNav('home')">Home</button>
+    <button class="bn-item" data-bnav="chats" onclick="switchNav('chats')">Chats</button>
+    <button class="bn-item" data-bnav="exam" onclick="openExamHub()">Exam Hub</button>
+    <button class="bn-item" data-bnav="sites" onclick="switchNav('sites')">Sites</button>
+  </nav>
+
+  <!-- Exam Hub opens immediately in clean full-screen iframe -->
+  <div class="exam-hub-overlay hidden" id="examHubOverlay">
+    <iframe id="examHubFrame" title="Astral Exam Hub" allow="camera; microphone; fullscreen; clipboard-read; clipboard-write"></iframe>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <button class="scroll-down-fab hidden" id="scrollDownFab" title="Scroll to bottom" onclick="document.getElementById('scrollArea').scrollTo({top:999999,behavior:'smooth'})">
+    <svg class="icon" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
+  </button>
+
+  <script src="./forge-app.js"></script>
+  <script src="./forge-studio.js"></script>
+</body>
+</html>
