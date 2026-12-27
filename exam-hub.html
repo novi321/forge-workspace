@@ -1,0 +1,1010 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
+  <title>Astral Exam Hub</title>
+
+  <!-- Tailwind + Lucide -->
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet" />
+
+  <!-- MathJax config MUST load before MathJax itself -->
+  <script src="./exam-hub-mathjax.js"></script>
+  <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+
+  <!-- Styles -->
+  <link rel="stylesheet" href="./exam-hub-styles.css">
+  <link rel="stylesheet" href="./exam-hub-pro.css">
+</head>
+<body>
+  <!-- ==================== GLOBAL OVERLAYS & TOAST ==================== -->
+  <div id="scrollProgressBar"></div>
+  <div id="nightFilterOverlay"></div>
+  <button id="scrollTopBtn" type="button" class="hidden fixed bottom-24 md:bottom-6 left-4 z-40 w-10 h-10 rounded-full btn-dark shadow-lg flex items-center justify-center opacity-90 hover:opacity-100" aria-label="Scroll to top">
+    <i data-lucide="arrow-up" class="w-4 h-4"></i>
+  </button>
+  <div id="toastStack" class="fixed bottom-24 md:bottom-5 right-3 sm:right-5 z-[90] flex flex-col gap-2 max-w-sm w-[calc(100vw-1.5rem)] pointer-events-none"></div>
+
+  <!-- ==================== FIRST-TIME PROFILE MODAL ==================== -->
+  <div id="profileModal" class="hidden fixed inset-0 z-[70] bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="card max-w-md w-full modal-sheet overflow-y-auto shadow-2xl">
+      <div class="hero-panel rounded-b-none px-6 py-6" style="border-radius: 1.25rem 1.25rem 0 0; border: none; box-shadow: none;">
+        <div class="relative z-10">
+          <div class="text-[10px] font-bold uppercase tracking-[0.2em] text-amber-300">Candidate Registration</div>
+          <h2 class="text-xl font-extrabold mt-1">Welcome to Astral Exam Hub</h2>
+          <p class="text-xs text-slate-200 mt-1">Register once on this device for exams, live leaderboards, and QR certificates.</p>
+        </div>
+      </div>
+      <form id="profileForm" class="p-6 space-y-4">
+        <div>
+          <label class="block text-xs font-bold t-muted mb-1">Full Name <span class="text-rose-500">*</span></label>
+          <input id="profName" type="text" required autocomplete="name" class="w-full px-3.5 py-2.5 t-input text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold t-muted mb-1">University / Institution <span class="text-rose-500">*</span></label>
+          <input id="profUni" type="text" required value="UNIVERSITY OF NAIROBI" class="w-full px-3.5 py-2.5 t-input text-sm" />
+        </div>
+        <div class="p-3.5 rounded-2xl border-2 border-dashed card-alt space-y-2.5" style="border-color: var(--brand);">
+          <div class="flex items-center gap-3">
+            <div id="profPreviewBox" class="w-14 h-16 rounded-xl overflow-hidden flex items-center justify-center shrink-0" style="background: var(--brand-soft); border: 1px solid var(--border);">
+              <i data-lucide="user-check" class="w-6 h-6" style="color: var(--brand-ink);"></i>
+            </div>
+            <div class="text-xs min-w-0">
+              <div class="font-bold t-ink">Portrait Photo</div>
+              <div class="t-muted mt-0.5">Clear human face for your verified certificates.</div>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button id="profUseCamBtn" type="button" class="btn-primary py-2 text-xs inline-flex items-center justify-center gap-1.5"><i data-lucide="camera" class="w-3.5 h-3.5"></i> Use Camera</button>
+            <label class="btn-dark py-2 text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer">
+              <i data-lucide="image" class="w-3.5 h-3.5"></i> From Album
+              <input id="profPhotoInput" type="file" accept="image/*" class="hidden" />
+            </label>
+          </div>
+        </div>
+        <div id="profScanStatus" class="hidden text-xs font-semibold"></div>
+        <div id="profErr" class="hidden p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-700"></div>
+        <button id="profSubmitBtn" type="submit" class="w-full btn-primary py-3 text-sm">Verify &amp; Continue</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== LIVE CAMERA MODAL ==================== -->
+  <div id="cameraModal" class="hidden fixed inset-0 z-[80] bg-slate-950/95 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="rounded-3xl max-w-lg w-full overflow-hidden shadow-2xl border border-white/15" style="background: linear-gradient(170deg, #131a45, #070b26); color: #fff;">
+      <div class="px-4 py-3 flex items-center justify-between border-b border-white/10">
+        <span class="text-sm font-bold flex items-center gap-2"><i data-lucide="camera" class="w-4 h-4 text-cyan-300"></i> Live Camera</span>
+        <div class="flex items-center gap-2">
+          <button id="switchCameraBtn" type="button" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-bold flex items-center gap-1"><i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Flip</button>
+          <button id="closeCameraBtn" type="button" class="p-1.5 rounded-lg bg-white/10 hover:bg-white/20"><i data-lucide="x" class="w-4 h-4"></i></button>
+        </div>
+      </div>
+      <div class="relative bg-black aspect-[4/3] w-full flex items-center justify-center overflow-hidden">
+        <video id="cameraVideo" autoplay playsinline muted class="w-full h-full object-cover"></video>
+        <canvas id="cameraCanvas" class="hidden"></canvas>
+        <div id="cameraErrorOverlay" class="hidden absolute inset-0 bg-slate-950/90 p-6 flex flex-col items-center justify-center text-center gap-3">
+          <p id="cameraErrorMsg" class="text-xs text-slate-200 max-w-xs"></p>
+          <button id="retryCameraBtn" type="button" class="px-4 py-2 rounded-xl text-xs font-bold text-white" style="background: linear-gradient(135deg, var(--brand), var(--brand2));">Retry Camera</button>
+          <label class="px-4 py-2 rounded-xl bg-white/15 text-xs font-bold cursor-pointer">
+            Choose from Album
+            <input id="cameraFallbackFile" type="file" accept="image/*" class="hidden" />
+          </label>
+        </div>
+      </div>
+      <div class="p-4 flex items-center justify-center">
+        <button id="snapPhotoBtn" type="button" class="px-8 py-2.5 rounded-full text-white text-sm font-extrabold flex items-center gap-2 shadow-lg" style="background: linear-gradient(135deg, var(--brand), var(--brand2)); box-shadow: var(--shadow-glow);"><i data-lucide="aperture" class="w-4 h-4"></i> Capture</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== PHOTO LIGHTBOX ==================== -->
+  <div id="photoLightbox" class="hidden fixed inset-0 z-[85] bg-slate-950/95 backdrop-blur-md flex flex-col items-center justify-center p-3">
+    <div class="w-full max-w-5xl flex items-center justify-between text-white pb-2 shrink-0 gap-2">
+      <span id="lightboxCaption" class="text-xs sm:text-sm font-bold truncate">Photo Preview</span>
+      <div class="flex items-center gap-2 shrink-0">
+        <a id="lightboxDlBtn" href="#" download="study-photo.jpg" class="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-xs font-bold inline-flex items-center gap-1.5"><i data-lucide="download" class="w-3.5 h-3.5"></i> Save</a>
+        <button id="closeLightboxBtn" type="button" class="p-2 rounded-lg bg-white/15 hover:bg-white/25"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+    </div>
+    <img id="lightboxImg" src="" alt="Preview" class="w-full flex-1 min-h-0 object-contain rounded-2xl" />
+  </div>
+
+  <!-- ==================== GENERIC DETAIL MODAL ==================== -->
+  <div id="detailModal" class="hidden fixed inset-0 z-[65] bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="card max-w-2xl w-full modal-sheet flex flex-col overflow-hidden shadow-2xl">
+      <div class="px-5 py-3.5 flex items-center justify-between shrink-0 text-white" style="background: linear-gradient(120deg, #070b26, #221058 60%, #0a3a5c);">
+        <h3 id="detailModalTitle" class="text-sm sm:text-base font-extrabold truncate pr-3">Details</h3>
+        <button id="closeDetailModalBtn" type="button" class="text-slate-300 hover:text-white p-1"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div id="detailModalBody" class="p-5 overflow-y-auto space-y-3 text-sm"></div>
+    </div>
+  </div>
+
+  <!-- ==================== ELITE KSh 20 ACCESS MODAL ==================== -->
+  <div id="elitePayModal" class="hidden fixed inset-0 z-[68] bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="card max-w-md w-full modal-sheet overflow-y-auto shadow-2xl">
+      <div class="hero-panel rounded-b-none px-5 py-5 flex items-center justify-between" style="border-radius: 1.25rem 1.25rem 0 0; border: none; box-shadow: none;">
+        <div class="flex items-center gap-2 relative z-10">
+          <span class="w-9 h-9 rounded-xl bg-amber-400/20 border border-amber-300/40 flex items-center justify-center"><i data-lucide="crown" class="w-5 h-5 text-amber-300"></i></span>
+          <div>
+            <h3 class="text-sm font-extrabold">ELITE Deep-Reading Access</h3>
+            <div class="text-[11px] text-amber-300 font-semibold">KSh 20.00 • One-time unlock</div>
+          </div>
+        </div>
+        <button id="closeElitePayBtn" type="button" class="text-slate-300 hover:text-white p-1 relative z-10"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form id="elitePayForm" class="p-5 space-y-4">
+        <p class="card-alt p-3.5 text-xs t-muted leading-relaxed">ELITE papers are tailored for learners who have <strong class="t-ink">read deeper</strong> — conceptual synthesis, applied scenarios, and thorough analytical questions.</p>
+        <div>
+          <label class="block text-xs font-bold t-ink mb-1">M-Pesa Phone Number</label>
+          <input id="elitePhoneInput" type="tel" autocomplete="tel" placeholder="0712 345 678" class="w-full px-3.5 py-2.5 t-input text-sm font-mono-ui" />
+        </div>
+        <div class="flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-bold" style="background: var(--accent-soft); border: 1px solid #f5c04a; color: #451a03;">
+          <span>Access Fee</span>
+          <span class="text-sm font-extrabold">KSh 20.00</span>
+        </div>
+        <p id="elitePayErr" class="hidden text-xs font-semibold text-rose-600"></p>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <button id="eliteWalletBtn" type="button" class="hidden py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold">Pay from Wallet</button>
+          <button type="submit" class="py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold sm:col-span-2" id="eliteMpesaBtn" style="box-shadow: 0 10px 24px -10px rgba(245, 158, 11, 0.7);">Pay KSh 20 via M-Pesa</button>
+        </div>
+        <p class="text-[10px] t-muted text-center">Preview checkout — no real funds are charged.</p>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== OUTLINE STUDIO MODAL ==================== -->
+  <div id="topicModal" class="hidden fixed inset-0 z-[65] bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-2 sm:p-4">
+    <div class="card w-full max-w-6xl h-[92dvh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="px-4 sm:px-6 py-3 flex items-center justify-between gap-2 shrink-0 text-white" style="background: linear-gradient(120deg, #070b26, #221058 60%, #0a3a5c);">
+        <div class="min-w-0 relative z-10">
+          <div id="topicModalPack" class="text-[10px] font-bold uppercase tracking-[0.2em] text-amber-300 truncate">Study Pack</div>
+          <h3 id="topicModalTitle" class="text-sm sm:text-base font-extrabold truncate">Outline Studio</h3>
+        </div>
+        <div class="flex items-center gap-2 shrink-0 relative z-10">
+          <button id="topicListenBtn" type="button" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-bold inline-flex items-center gap-1"><i data-lucide="volume-2" class="w-3.5 h-3.5"></i> Listen</button>
+          <button id="closeTopicModalBtn" type="button" class="p-1.5 rounded-lg bg-white/10 hover:bg-white/20"><i data-lucide="x" class="w-5 h-5"></i></button>
+        </div>
+      </div>
+      <div class="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden">
+        <aside id="topicOutlineRail" class="lg:w-64 shrink-0 border-b lg:border-b-0 lg:border-r p-3 flex lg:flex-col gap-1.5 overflow-x-auto lg:overflow-y-auto no-scrollbar" style="border-color: var(--border); background: var(--surface-alt);"></aside>
+        <div class="flex-1 min-h-0 flex flex-col overflow-hidden">
+          <div class="p-3 border-b space-y-2 shrink-0" style="border-color: var(--border); background: var(--surface);">
+            <div class="subnav-bar" role="tablist" aria-label="Outline modes">
+              <button type="button" data-tmode="notes" class="subnav-pill active">Summary</button>
+              <button type="button" data-tmode="examples" class="subnav-pill">Worked Examples</button>
+              <button type="button" data-tmode="essay" class="subnav-pill">Essay</button>
+              <button type="button" data-tmode="questions" class="subnav-pill">Practice Qs</button>
+              <button type="button" data-tmode="compare" class="subnav-pill">Compare Table</button>
+            </div>
+            <form id="topicCustomForm" class="flex gap-2">
+              <input id="topicCustomInput" type="text" placeholder="Ask anything specific about this outline…" class="flex-1 px-3 py-1.5 t-input text-xs" />
+              <button type="submit" class="btn-primary px-4 py-1.5 text-xs shrink-0">Generate</button>
+            </form>
+          </div>
+          <div id="topicModalBody" class="flex-1 overflow-y-auto p-4 sm:p-6 exam-scaled t-ink space-y-3 math-content"></div>
+          <div class="px-4 py-2.5 border-t flex items-center justify-between gap-2 shrink-0" style="border-color: var(--border); background: var(--surface-alt);">
+            <span id="topicModalStatus" class="text-[11px] t-muted font-semibold"></span>
+            <div class="flex gap-2">
+              <button id="topicCopyBtn" type="button" class="hidden px-3 py-1 rounded-lg card-alt text-xs font-bold t-ink">Copy</button>
+              <button id="topicDownloadBtn" type="button" class="hidden btn-dark px-3 py-1 text-xs">Download</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== DESKTOP STICKY HEADER ==================== -->
+  <header class="app-chrome top-bar sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <button id="brandBtn" type="button" class="flex items-center gap-2.5 shrink-0 focus:outline-none">
+        <img src="https://uploads.onecompiler.io/44g79pmuj/44kztnsde/IMG-20260415-WA0043.jpg" alt="Astral" class="logo-crest w-10 h-10 rounded-2xl object-contain p-0.5" onerror="this.style.display='none'" />
+        <div class="leading-none text-left">
+          <div class="font-display font-extrabold text-[16px] t-ink">Astral Exam <span style="background: linear-gradient(90deg, var(--brand), var(--brand2)); -webkit-background-clip: text; background-clip: text; color: transparent;">Hub</span></div>
+          <div class="text-[9px] font-bold uppercase tracking-[0.18em] t-muted mt-1 hidden sm:block">University Examination Suite</div>
+        </div>
+      </button>
+
+      <nav class="hidden md:flex items-center gap-0.5 xl:gap-1 p-1 rounded-full overflow-x-auto no-scrollbar min-w-0" style="background: var(--surface-alt); border: 1px solid var(--border);" aria-label="Main">
+        <button type="button" data-route="home" class="nav-btn active px-2.5 xl:px-3.5 py-2 text-[13px] xl:text-sm font-semibold">Home</button>
+        <button type="button" data-route="hall" class="nav-btn px-2.5 xl:px-3.5 py-2 text-[13px] xl:text-sm font-semibold">Exam Hall</button>
+        <button type="button" data-route="study" class="nav-btn px-2.5 xl:px-3.5 py-2 text-[13px] xl:text-sm font-semibold">AI Study</button>
+        <button type="button" data-route="users" class="nav-btn px-2.5 xl:px-3.5 py-2 text-[13px] xl:text-sm font-semibold inline-flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500 pulse-dot"></span>Users</button>
+        <button type="button" data-route="portal" class="nav-btn px-2.5 xl:px-3.5 py-2 text-[13px] xl:text-sm font-semibold">Request</button>
+        <button type="button" data-route="group" class="nav-btn px-2.5 xl:px-3.5 py-2 text-[13px] xl:text-sm font-semibold">Group</button>
+        <button type="button" data-route="packs" class="nav-btn px-2.5 xl:px-3.5 py-2 text-[13px] xl:text-sm font-semibold">Study Packs</button>
+        <button type="button" data-route="settings" class="nav-btn px-2.5 xl:px-3.5 py-2 text-[13px] xl:text-sm font-semibold">Settings</button>
+      </nav>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <span id="netPill" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-200"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Online</span>
+        <button id="quickThemeBtn" type="button" class="w-9 h-9 rounded-full card-alt flex items-center justify-center t-muted hover:opacity-80" title="Switch Theme"><i data-lucide="palette" class="w-4 h-4"></i></button>
+        <div class="flex items-center gap-2 card-alt pl-1 pr-2.5 py-1 rounded-full">
+          <div id="headerAvatar" class="w-7 h-7 rounded-full text-white flex items-center justify-center overflow-hidden text-xs font-bold" style="background: linear-gradient(135deg, var(--brand), var(--brand2));"><i data-lucide="user" class="w-3.5 h-3.5"></i></div>
+          <span id="headerName" class="text-xs font-bold t-ink max-w-[100px] truncate hidden sm:inline">Candidate</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN CONTENT ==================== -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 pt-5 pb-6 space-y-6">
+
+    <!-- HOME -->
+    <section id="view-home" class="space-y-5">
+      <div class="hero-panel p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+        <div class="flex items-center gap-4 min-w-0 relative z-10">
+          <div id="homeAvatar" class="w-16 h-16 sm:w-[4.5rem] sm:h-[4.5rem] rounded-[1.4rem] bg-white/10 border border-white/25 overflow-hidden flex items-center justify-center shrink-0 shadow-lg"><i data-lucide="user" class="w-7 h-7 text-cyan-200"></i></div>
+          <div class="min-w-0 space-y-1.5">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-[10px] font-bold uppercase tracking-[0.22em] text-amber-300">Revision Timeline</span>
+              <span id="homeSignedInBadge" class="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-[10px] font-extrabold">1 Signed-In</span>
+            </div>
+            <h1 id="homeGreeting" class="text-2xl sm:text-[1.7rem] font-extrabold truncate leading-tight">Welcome back</h1>
+            <p id="homeSubGreeting" class="text-xs text-slate-200 truncate tracking-wide">UNIVERSITY OF NAIROBI</p>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2.5 shrink-0 relative z-10">
+          <div class="flex items-center gap-2.5 px-3.5 py-2 rounded-2xl bg-white/10 border border-white/20 backdrop-blur-sm">
+            <svg viewBox="0 0 44 44" class="goal-ring-glow w-11 h-11 -rotate-90 shrink-0">
+              <circle cx="22" cy="22" r="18" fill="none" stroke="rgba(255,255,255,0.2)" stroke-width="4" />
+              <circle id="goalRingArc" cx="22" cy="22" r="18" fill="none" stroke="#fbbf24" stroke-width="4" stroke-linecap="round" stroke-dasharray="113.1" stroke-dashoffset="113.1" />
+            </svg>
+            <div class="leading-tight">
+              <div class="text-[11px] font-extrabold text-amber-300"><span id="streakCount">0</span>-Day Streak</div>
+              <div id="goalRingText" class="text-[10px] text-slate-200 font-semibold">0 / 5 Today</div>
+            </div>
+          </div>
+          <button type="button" id="openFlashcardsBtn" class="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold inline-flex items-center gap-1.5" style="box-shadow: 0 12px 26px -10px rgba(245, 158, 11, 0.8);"><i data-lucide="layers" class="w-3.5 h-3.5"></i> Flashcards</button>
+          <button type="button" data-route="hall" class="px-4 py-2.5 rounded-xl text-white text-xs font-bold inline-flex items-center gap-1.5" style="background: linear-gradient(135deg, var(--brand), var(--brand2)); box-shadow: var(--shadow-glow);"><i data-lucide="building-2" class="w-3.5 h-3.5"></i> Exam Hall</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <button id="statPapersBtn" type="button" class="card stat-tile p-4 sm:p-5 text-left hover:-translate-y-0.5 transition-transform">
+          <div class="flex items-center justify-between relative z-10"><span class="text-[10px] font-bold uppercase tracking-wider t-muted">Completed Papers</span><span class="w-7 h-7 rounded-lg flex items-center justify-center" style="background: var(--brand-soft); color: var(--brand-ink);"><i data-lucide="file-check-2" class="w-3.5 h-3.5"></i></span></div>
+          <div id="statPapers" class="text-3xl sm:text-4xl font-display font-extrabold t-ink mt-2 relative z-10">0</div>
+          <div class="text-[11px] font-semibold mt-1 relative z-10" style="color: var(--brand-ink);">View full Q&amp;A →</div>
+        </button>
+        <div class="card stat-tile p-4 sm:p-5 text-left">
+          <div class="flex items-center justify-between relative z-10"><span class="text-[10px] font-bold uppercase tracking-wider t-muted">Average Score</span><span class="w-7 h-7 rounded-lg flex items-center justify-center" style="background: var(--brand-soft); color: var(--brand-ink);"><i data-lucide="gauge" class="w-3.5 h-3.5"></i></span></div>
+          <div id="statAvg" class="text-3xl sm:text-4xl font-display font-extrabold t-ink mt-2 relative z-10">—</div>
+          <div class="text-[11px] font-semibold t-muted mt-1 relative z-10">Across sat papers</div>
+        </div>
+        <button id="statWeakBtn" type="button" class="card stat-tile p-4 sm:p-5 text-left hover:-translate-y-0.5 transition-transform">
+          <div class="flex items-center justify-between relative z-10"><span class="text-[10px] font-bold uppercase tracking-wider t-muted">Active Focus Areas</span><span class="w-7 h-7 rounded-lg flex items-center justify-center bg-amber-100 text-amber-700"><i data-lucide="crosshair" class="w-3.5 h-3.5"></i></span></div>
+          <div id="statWeak" class="text-3xl sm:text-4xl font-display font-extrabold text-amber-600 mt-2 relative z-10">0</div>
+          <div class="text-[11px] font-semibold text-amber-600 mt-1 relative z-10">Review topics →</div>
+        </button>
+        <button id="statCertsBtn" type="button" class="card stat-tile p-4 sm:p-5 text-left hover:-translate-y-0.5 transition-transform">
+          <div class="flex items-center justify-between relative z-10"><span class="text-[10px] font-bold uppercase tracking-wider t-muted">Certificates</span><span class="w-7 h-7 rounded-lg flex items-center justify-center bg-emerald-100 text-emerald-700"><i data-lucide="award" class="w-3.5 h-3.5"></i></span></div>
+          <div id="statCerts" class="text-3xl sm:text-4xl font-display font-extrabold text-emerald-600 mt-2 relative z-10">0</div>
+          <div class="text-[11px] font-semibold text-emerald-600 mt-1 relative z-10">Open all →</div>
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-12 space-y-4">
+          <div id="homeScheduledExams" class="space-y-2.5"></div>
+          <div id="homeGroupResults" class="space-y-2.5"></div>
+          <div id="homeSpotlightCerts" class="space-y-3"></div>
+          <div id="homeSharedResources" class="space-y-3"></div>
+          <div class="pt-1">
+            <h2 class="text-base sm:text-lg font-extrabold t-ink">Live Revision Timeline</h2>
+            <p class="text-xs t-muted">Auto-posted weak-area questions with direct answers.</p>
+          </div>
+          <div id="homeWeakChips" class="flex flex-wrap gap-1.5"></div>
+          <div id="homeFeedContainer" class="space-y-3.5"></div>
+        </div>
+      </div>
+
+      <div class="card p-4 sm:p-5 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-xs font-extrabold t-ink uppercase tracking-wide flex items-center gap-1.5"><i data-lucide="calendar-clock" class="w-4 h-4 text-amber-500"></i> Exam Countdown</h3>
+          <button type="button" onclick="document.getElementById('addCountdownForm').classList.toggle('hidden')" class="text-[11px] font-bold hover:underline" style="color: var(--brand-ink);">+ Add Unit</button>
+        </div>
+        <div id="examCountdownList" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-xs t-muted"></div>
+        <form id="addCountdownForm" class="hidden flex flex-col sm:flex-row gap-2 pt-1">
+          <input id="cdTitleInput" type="text" required placeholder="Unit / Exam Name" class="flex-1 px-3 py-2 t-input text-xs" />
+          <input id="cdDateInput" type="date" required class="sm:w-40 px-2.5 py-2 t-input text-xs" />
+          <button type="submit" class="btn-dark px-4 py-2 text-xs shrink-0">Save</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- EXAM HALL -->
+    <section id="view-hall" class="hidden space-y-6 max-w-6xl mx-auto">
+      <div class="hero-panel p-6 sm:p-8 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div class="relative z-10 space-y-1.5">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-[10px] font-bold uppercase tracking-[0.22em] text-amber-300">Examination Centre</span>
+            <span id="hallSignedInBadge" class="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-[10px] font-extrabold">1 Signed-In</span>
+          </div>
+          <h1 class="text-2xl sm:text-3xl font-extrabold">Exam Hall</h1>
+          <p class="text-xs sm:text-sm text-slate-200">Select Personal, Multi-User, or deep-reading ELITE assessments (KSh 20).</p>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="card p-6 flex flex-col justify-between gap-4 hover:-translate-y-1 transition-transform">
+          <div class="space-y-2.5">
+            <span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase" style="background: var(--brand-soft); color: var(--brand-ink);">Standard</span>
+            <h2 class="text-lg font-extrabold t-ink">Personal Exam / CAT</h2>
+            <p class="text-xs t-muted leading-relaxed">Solo timed paper focused on the most predictable recurring questions.</p>
+          </div>
+          <button id="hallPersonalBtn" type="button" class="w-full btn-primary py-2.5 text-xs">Start Personal</button>
+        </div>
+        <div class="card p-6 flex flex-col justify-between gap-4 hover:-translate-y-1 transition-transform">
+          <div class="space-y-2.5">
+            <span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-extrabold uppercase">Synchronized</span>
+            <h2 class="text-lg font-extrabold t-ink">Multi-User Exam</h2>
+            <p class="text-xs t-muted leading-relaxed">Sit together with classmates in real time.</p>
+          </div>
+          <button id="hallMultiBtn" type="button" class="w-full btn-dark py-2.5 text-xs">Open Group Lobby</button>
+        </div>
+        <div class="card p-6 flex flex-col justify-between gap-4 hover:-translate-y-1 transition-transform" style="border: 2px solid #f59e0b; background: linear-gradient(170deg, var(--surface), #fff7e0); box-shadow: 0 16px 36px -16px rgba(245, 158, 11, 0.55);">
+          <div class="space-y-2.5">
+            <span class="px-2.5 py-1 rounded-full bg-amber-400 text-slate-950 text-[10px] font-extrabold uppercase">ELITE • KSh 20</span>
+            <h2 class="text-lg font-extrabold t-ink flex items-center gap-1.5"><i data-lucide="crown" class="w-4 h-4 text-amber-500"></i> ELITE Exam</h2>
+            <p class="text-xs t-muted leading-relaxed">Conceptual synthesis, applied mastery, and thoughtful analysis.</p>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button id="hallElitePersonalBtn" type="button" class="py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold">Personal</button>
+            <button id="hallEliteMultiBtn" type="button" class="btn-dark py-2.5 text-xs text-amber-300">Multi-User</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <button type="button" data-route="study" class="card p-4 text-left hover:-translate-y-0.5 transition-transform flex items-center gap-3">
+          <div class="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 text-white" style="background: linear-gradient(135deg, var(--brand), var(--brand2)); box-shadow: var(--shadow-glow);"><i data-lucide="sparkles" class="w-5 h-5"></i></div>
+          <div><div class="text-xs font-extrabold t-ink">AI Study &amp; Readiness</div><div class="text-[11px] t-muted">Tutor, math validator, device check</div></div>
+        </button>
+        <button type="button" data-route="governance" class="card p-4 text-left hover:-translate-y-0.5 transition-transform flex items-center gap-3">
+          <div class="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 text-white bg-emerald-500"><i data-lucide="shield-check" class="w-5 h-5"></i></div>
+          <div><div class="text-xs font-extrabold t-ink">AI Governance &amp; Security</div><div class="text-[11px] t-muted">Approvals, vault, audit logs, twin</div></div>
+        </button>
+        <button id="hallOpenAnalyticsBtn" type="button" class="card p-4 text-left hover:-translate-y-0.5 transition-transform flex items-center gap-3">
+          <div class="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 text-white bg-purple-500"><i data-lucide="bar-chart-3" class="w-5 h-5"></i></div>
+          <div><div class="text-xs font-extrabold t-ink">AI Performance Analytics</div><div class="text-[11px] t-muted">Class mean, weak topics, pass rates</div></div>
+        </button>
+      </div>
+
+      <div class="card p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-extrabold t-ink flex items-center gap-2"><i data-lucide="file-check-2" class="w-4 h-4" style="color: var(--brand-ink);"></i> Structured Exam Generator (CAT 30 + Final 70)</h3>
+            <p class="text-[11px] t-muted mt-0.5">AI balances formats and scores exam quality.</p>
+          </div>
+          <label class="inline-flex items-center gap-1.5 text-[11px] font-bold t-ink cursor-pointer">
+            <input id="bpUseUploads" type="checkbox" checked class="accent-blue-600" /> Use Uploaded Files
+          </label>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+          <input id="bpFaculty" type="text" placeholder="Faculty Name" value="Faculty of Science &amp; Technology" class="px-3 py-2 t-input text-xs" />
+          <input id="bpDept" type="text" placeholder="Department Name" value="Computing &amp; Mathematics" class="px-3 py-2 t-input text-xs" />
+          <input id="bpCourse" type="text" placeholder="Course Name / Code" value="SMA 201 — Calculus III" class="px-3 py-2 t-input text-xs" />
+          <input id="bpDate" type="date" class="px-3 py-2 t-input text-xs" />
+        </div>
+        <div class="flex flex-wrap items-center gap-2 text-[11px] font-bold">
+          <select id="bpMode" class="px-3 py-2 t-input text-xs font-bold">
+            <option value="combined">Full Suite: CAT (30%) + Final (70%)</option>
+            <option value="cat30">CAT Only (30 Marks)</option>
+            <option value="final70">Final Exam Only (70 Marks)</option>
+          </select>
+          <select id="bpFormat" class="px-3 py-2 t-input text-xs font-bold">
+            <option value="auto">AI Auto-Choose Formats</option>
+            <option value="mcq">MCQs</option>
+            <option value="short">Short Answer</option>
+            <option value="essay">Essay Questions</option>
+            <option value="tf">True / False</option>
+            <option value="blank">Fill in the Blank</option>
+            <option value="math">Mathematical Questions</option>
+            <option value="code">Programming Questions</option>
+            <option value="case">Case Study</option>
+            <option value="practical">Practical Examination</option>
+          </select>
+          <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg card-alt cursor-pointer">
+            <input id="bpRandomize" type="checkbox" checked class="accent-blue-600" /> Randomize Order
+          </label>
+          <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg card-alt cursor-pointer">
+            <input id="bpAccessMode" type="checkbox" class="accent-blue-600" /> Accessible Mode
+          </label>
+          <button id="bpGenerateBtn" type="button" class="ml-auto btn-primary px-4 py-2 text-xs inline-flex items-center gap-1.5"><i data-lucide="wand-2" class="w-3.5 h-3.5"></i> Generate &amp; Score Quality</button>
+        </div>
+        <div id="bpOutput" class="hidden space-y-3 pt-2 border-t" style="border-color: var(--border);"></div>
+      </div>
+
+      <div class="card p-5 space-y-3">
+        <h3 class="text-sm font-extrabold t-ink flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-emerald-500 pulse-dot"></span> Active &amp; Upcoming Multi-User Sessions</h3>
+        <div id="hallSessionsList" class="space-y-2.5 text-xs t-muted">No scheduled multi-user sessions yet.</div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="card p-5 space-y-2.5">
+          <h3 class="text-sm font-extrabold t-ink flex items-center gap-2"><i data-lucide="award" class="w-4 h-4 text-emerald-600"></i> Released Multi-User Results</h3>
+          <div id="hallReleasedResults" class="space-y-2 text-xs t-muted">No released multi-user results yet.</div>
+        </div>
+        <div class="card p-5 space-y-2.5">
+          <h3 class="text-sm font-extrabold t-ink flex items-center gap-2"><i data-lucide="history" class="w-4 h-4" style="color: var(--brand-ink);"></i> Past Papers &amp; Exam History</h3>
+          <div id="hallPastPapers" class="space-y-2 text-xs t-muted">Completed papers and generated blueprints appear here.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- REQUEST PAPER -->
+    <section id="view-portal" class="hidden max-w-3xl mx-auto">
+      <div class="card p-6 sm:p-8 space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="eyebrow">Paper Request</div>
+            <h1 class="text-xl sm:text-2xl font-extrabold t-ink mt-1">Request Online Paper</h1>
+            <p class="text-xs t-muted mt-0.5">Time limit and department are configured automatically.</p>
+          </div>
+          <span id="reqDiffBadge" class="hidden px-3 py-1 rounded-full bg-amber-400 text-slate-950 text-[10px] font-extrabold uppercase">ELITE Deep-Reading</span>
+        </div>
+        <form id="requestForm" class="space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-bold t-muted mb-1">University Name</label>
+              <input id="fUniversity" type="text" required value="UNIVERSITY OF NAIROBI" class="w-full px-3.5 py-2.5 t-input text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold t-muted mb-1">Full Name</label>
+              <input id="fFullName" type="text" required class="w-full px-3.5 py-2.5 t-input text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold t-muted mb-1">Subject / Topic</label>
+              <input id="fSubject" type="text" required autocomplete="off" class="w-full px-3.5 py-2.5 t-input text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold t-muted mb-1">Year of Study</label>
+              <input id="fYear" type="text" required autocomplete="off" placeholder="e.g. Year 2" class="w-full px-3.5 py-2.5 t-input text-sm" />
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div class="space-y-1.5">
+              <label class="block text-xs font-bold t-muted">Semester</label>
+              <div class="grid grid-cols-2 gap-2">
+                <button type="button" data-sem="Semester 1" class="opt-card py-2.5 text-xs font-bold">Semester 1</button>
+                <button type="button" data-sem="Semester 2" class="opt-card py-2.5 text-xs font-bold">Semester 2</button>
+              </div>
+            </div>
+            <div class="space-y-1.5">
+              <label class="block text-xs font-bold t-muted">Assessment Type</label>
+              <div class="grid grid-cols-2 gap-2">
+                <button type="button" data-mode="cat" class="opt-card py-2.5 text-xs font-bold">CAT (30 Marks)</button>
+                <button type="button" data-mode="exam" class="opt-card py-2.5 text-xs font-bold">Final Exam (70)</button>
+              </div>
+            </div>
+          </div>
+          <div id="formErr" class="hidden p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-700"></div>
+          <button type="submit" class="w-full btn-primary py-3 text-sm">Generate &amp; Start Exam</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- GROUP LOBBY -->
+    <section id="view-group" class="hidden max-w-5xl mx-auto space-y-5">
+      <div>
+        <div class="eyebrow">Multi-User Exams</div>
+        <h1 class="text-xl sm:text-2xl font-extrabold t-ink mt-1">Group Lobby</h1>
+        <p class="text-xs t-muted mt-0.5">Host a synchronized session for your class, or join one with a code.</p>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <div class="card p-6 space-y-4">
+          <h2 class="text-lg font-extrabold t-ink flex items-center gap-2"><span class="w-8 h-8 rounded-xl flex items-center justify-center text-white" style="background: linear-gradient(135deg, var(--brand), var(--brand2));"><i data-lucide="radio-tower" class="w-4 h-4"></i></span> Host Multi-User Exam</h2>
+          <form id="hostForm" class="space-y-3">
+            <input id="hUni" type="text" required value="UNIVERSITY OF NAIROBI" placeholder="University Name" class="w-full px-3.5 py-2 t-input text-sm" />
+            <input id="hSubject" type="text" required placeholder="Subject / Topic" class="w-full px-3.5 py-2 t-input text-sm" />
+            <div class="grid grid-cols-2 gap-2">
+              <input id="hYear" type="text" required placeholder="Year (e.g. Year 2)" class="px-3.5 py-2 t-input text-sm" />
+              <select id="hMode" class="px-3 py-2 t-input text-sm"><option value="cat">CAT (30m)</option><option value="exam">Final Exam (70m)</option></select>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <select id="hSem" class="px-3 py-2 t-input text-sm"><option value="Semester 1">Semester 1</option><option value="Semester 2">Semester 2</option></select>
+              <input id="hMinutes" type="number" min="1" max="1440" value="15" class="px-3.5 py-2 t-input text-sm" placeholder="Start in (min)" />
+            </div>
+            <button type="submit" class="w-full btn-primary py-2.5 text-sm">Schedule &amp; Publish to Timeline</button>
+          </form>
+        </div>
+
+        <div class="card p-6 space-y-4">
+          <h2 class="text-lg font-extrabold t-ink flex items-center gap-2"><span class="w-8 h-8 rounded-xl flex items-center justify-center text-white bg-emerald-500"><i data-lucide="log-in" class="w-4 h-4"></i></span> Join Existing Session</h2>
+          <form id="joinForm" class="space-y-3">
+            <input id="jName" type="text" required placeholder="Your Full Name" class="w-full px-3.5 py-2 t-input text-sm" />
+            <input id="jCode" type="text" required placeholder="Session Code (e.g. AX-1234)" class="w-full px-3.5 py-2 t-input text-sm font-mono-ui uppercase" />
+            <button type="submit" class="w-full btn-dark py-2.5 text-sm">Enter Lobby</button>
+          </form>
+        </div>
+      </div>
+
+      <div id="lobbyCard" class="hidden card p-6 space-y-4" style="border: 2px solid var(--brand); box-shadow: var(--shadow-glow);">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div class="text-[10px] font-bold uppercase tracking-[0.2em]" style="color: var(--brand-ink);">Live Waiting Room</div>
+            <h3 id="lobbyTitle" class="text-lg font-extrabold t-ink">Session</h3>
+          </div>
+          <div class="flex items-center gap-2">
+            <span id="lobbyCode" class="px-3 py-1 rounded-lg text-amber-300 font-mono-ui text-sm font-extrabold" style="background: linear-gradient(135deg, #070b26, #221058); border: 1px solid rgba(245, 158, 11, 0.5);">AX-0000</span>
+            <span id="lobbyDoingCount" class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-extrabold">1 joined</span>
+          </div>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button id="lobbyCopyBtn" type="button" class="px-3.5 py-1.5 rounded-lg card-alt text-xs font-bold t-ink">Copy Link</button>
+          <button id="lobbyWaBtn" type="button" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold">WhatsApp Invite</button>
+          <button id="lobbyHostStartBtn" type="button" class="hidden px-4 py-1.5 rounded-lg bg-amber-500 text-slate-950 text-xs font-extrabold">Start Exam Now</button>
+        </div>
+        <div class="flex items-center justify-between p-3.5 rounded-xl card-alt">
+          <span class="text-xs font-bold t-muted">Countdown to Start</span>
+          <span id="lobbyCountdown" class="font-mono-ui text-lg font-extrabold text-emerald-600">00:00</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ACTIVE PAPER & RESULTS -->
+    <section id="view-paper" class="hidden space-y-4 max-w-4xl mx-auto">
+      <div id="paperLoadingBox" class="hidden card p-12 text-center space-y-3">
+        <div class="w-11 h-11 rounded-full animate-spin mx-auto" style="border: 4px solid var(--brand-soft); border-top-color: var(--brand);"></div>
+        <div id="paperLoadingText" class="text-sm font-bold t-ink">Preparing your paper…</div>
+      </div>
+
+      <div id="activeShell" class="hidden space-y-4">
+        <div id="stageQuestions" class="space-y-4">
+          <div class="sticky top-[4.5rem] md:top-[4.5rem] z-30 text-white rounded-2xl px-4 py-3 shadow-xl flex items-center justify-center gap-3" style="background: linear-gradient(120deg, #070b26, #221058 55%, #0a3a5c); border: 1px solid rgba(148, 130, 255, 0.35);">
+            <i data-lucide="timer" class="w-4 h-4 text-amber-400"></i>
+            <span id="liveClock" class="font-mono-ui text-xl font-extrabold leading-none">00:00:00</span>
+            <span id="examDoingBadge" class="hidden px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-[10px] font-extrabold">1 doing</span>
+          </div>
+
+          <div class="card p-5 sm:p-8 space-y-4 serif-paper" style="background: linear-gradient(180deg, var(--surface), var(--surface-alt));">
+            <div class="text-center space-y-1.5 border-b pb-4" style="border-color: var(--border);">
+              <img src="https://uploads.onecompiler.io/44g79pmuj/44kztnsde/IMG-20260415-WA0043.jpg" alt="Logo" class="logo-crest w-14 h-14 object-contain mx-auto rounded-2xl p-1" onerror="this.style.display='none'" />
+              <div id="paperUni" class="text-sm font-extrabold uppercase tracking-wider t-ink"></div>
+              <div id="paperDept" class="text-xs font-bold uppercase t-muted"></div>
+              <div id="paperTitle" class="text-lg sm:text-xl font-bold t-ink"></div>
+              <div id="paperMeta" class="text-xs font-sans font-semibold t-muted"></div>
+            </div>
+            <div class="p-3.5 card-alt text-xs sm:text-sm font-sans font-bold t-ink space-y-1" id="paperInstructions" style="border-left: 4px solid var(--brand);"></div>
+          </div>
+
+          <div id="qNavStrip" class="flex gap-1.5 overflow-x-auto no-scrollbar py-1"></div>
+          <div id="secBChooser" class="hidden card p-4 space-y-2">
+            <div class="text-xs font-extrabold t-ink">Section B: Choose any TWO questions</div>
+            <div id="secBButtons" class="flex flex-wrap gap-2"></div>
+          </div>
+
+          <div id="questionsWrap" class="space-y-4 exam-scaled"></div>
+
+          <div class="flex flex-wrap justify-between items-center gap-3 pt-2">
+            <button id="downloadPaperBtn" type="button" class="px-4 py-2.5 rounded-xl card-alt t-ink text-xs font-bold inline-flex items-center gap-1.5"><i data-lucide="download" class="w-4 h-4"></i> Download Paper</button>
+            <button id="submitScriptBtn" type="button" class="btn-primary px-6 py-3 text-sm">Submit Script</button>
+          </div>
+        </div>
+
+        <div id="stageCountdown" class="hidden card p-10 text-center space-y-3">
+          <div class="text-5xl font-mono-ui font-extrabold" id="gradeCountNum">12</div>
+          <div class="text-sm font-bold t-ink">Marking your script…</div>
+        </div>
+
+        <div id="stageResults" class="hidden space-y-4">
+          <div class="hero-panel p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="relative z-10">
+              <div id="resLivePill" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/15 text-[10px] font-bold uppercase mb-1">Live Graded</div>
+              <h2 id="resTitle" class="text-xl font-extrabold"></h2>
+              <p id="resSub" class="text-xs text-slate-200"></p>
+            </div>
+            <div class="flex items-center gap-4 relative z-10">
+              <div class="text-right">
+                <div id="resScore" class="text-2xl font-display font-extrabold">0/0</div>
+                <div id="resPct" class="text-xs font-bold text-amber-300">0%</div>
+              </div>
+              <div class="w-14 h-14 rounded-2xl bg-amber-400 text-slate-950 font-display text-3xl font-extrabold flex items-center justify-center" id="resGrade">A</div>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap gap-2">
+            <button type="button" data-rtab="overview" class="opt-card px-4 py-2 text-xs font-bold selected">Overview</button>
+            <button type="button" data-rtab="script" class="opt-card px-4 py-2 text-xs font-bold">Marked Script</button>
+            <button id="resTabCertBtn" type="button" data-rtab="cert" class="hidden opt-card px-4 py-2 text-xs font-bold">Certificate &amp; QR</button>
+            <button id="regradeBtn" type="button" class="hidden px-4 py-2 rounded-xl bg-amber-500 text-slate-950 text-xs font-extrabold">Re-grade</button>
+            <button type="button" data-route="home" class="ml-auto px-4 py-2 rounded-xl card-alt text-xs font-bold t-ink">Back to Home</button>
+          </div>
+
+          <div id="resTabOverview" class="card p-5 space-y-3">
+            <div id="resBand" class="text-sm font-extrabold t-ink"></div>
+            <div id="leaderboardBody" class="space-y-2"></div>
+          </div>
+
+          <div id="resTabScript" class="hidden space-y-3">
+            <div class="flex justify-end"><button id="toggleAllSchemeBtn" type="button" class="px-3 py-1.5 rounded-lg card-alt text-xs font-bold t-ink">Collapse All</button></div>
+            <div id="resScheme" class="space-y-3 exam-scaled"></div>
+          </div>
+
+          <div id="resTabCert" class="hidden space-y-3">
+            <div id="certificateCard" class="cert-frame rounded-2xl p-6 sm:p-8 serif-paper"></div>
+            <div class="flex justify-end"><button id="downloadCertBtn" type="button" class="btn-dark px-5 py-2.5 text-xs inline-flex items-center gap-1.5"><i data-lucide="download" class="w-4 h-4"></i> Download PNG</button></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- USERS / LOUNGE -->
+    <section id="view-users" class="hidden koala-theme max-w-3xl mx-auto flex flex-col gap-3">
+      <div class="flex items-center justify-between gap-2 px-1">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="koala-badge w-9 h-9 rounded-full flex items-center justify-center text-base shrink-0" aria-hidden="true"><i data-lucide="users" class="w-5 h-5"></i></span>
+          <div id="loungeMembers" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar"></div>
+        </div>
+        <span class="koala-badge px-2.5 py-1 rounded-full text-[11px] font-bold inline-flex items-center gap-1.5 shrink-0"><span class="w-1.5 h-1.5 rounded-full bg-emerald-600 pulse-dot"></span><span id="loungeOnlineText">6 online</span></span>
+      </div>
+
+      <div class="card flex flex-col overflow-hidden rounded-3xl" style="min-height: 64vh; max-height: 74dvh;">
+        <div id="loungeFeed" class="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3.5"></div>
+        <div id="loungeReplyBanner" class="hidden px-4 py-2 border-t text-[11px] font-semibold t-muted flex items-center justify-between" style="border-color: #c9d8cc; background: #eef3ef;">
+          <span id="loungeReplyText"></span>
+          <button id="loungeCancelReply" type="button" class="text-rose-600 font-bold text-sm">×</button>
+        </div>
+        <form id="loungeForm" class="p-3 border-t flex items-center gap-2 shrink-0" style="border-color: #c9d8cc;">
+          <div id="loungeMyAvatar" class="w-8 h-8 rounded-full text-white text-xs font-bold flex items-center justify-center overflow-hidden shrink-0" style="background: linear-gradient(135deg, #4e6354, #71897a);">Y</div>
+          <div class="fb-composer flex-1 flex items-center gap-1.5 px-3.5 py-2 rounded-full">
+            <input id="loungeInput" type="text" required autocomplete="off" placeholder="Message…" class="flex-1 bg-transparent border-0 outline-none text-sm t-ink min-w-0" />
+            <button id="loungeVoiceBtn" type="button" class="p-1 t-muted hover:opacity-70" title="Voice"><i data-lucide="mic" class="w-4 h-4"></i></button>
+          </div>
+          <button type="submit" class="w-9 h-9 rounded-full btn-primary flex items-center justify-center shrink-0" aria-label="Send"><i data-lucide="send" class="w-4 h-4"></i></button>
+        </form>
+      </div>
+    </section>
+
+    <!-- STUDY PACKS -->
+    <section id="view-packs" class="hidden space-y-5">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div class="lg:col-span-7 card p-5 sm:p-6 space-y-3">
+          <div>
+            <div class="eyebrow">Syllabus Library</div>
+            <h1 class="text-lg font-extrabold t-ink mt-1">Study Packs</h1>
+            <p class="text-xs t-muted">Generate live syllabus study packs and open any outline in Outline Studio.</p>
+          </div>
+          <form id="packGenForm" class="flex flex-col sm:flex-row gap-2.5">
+            <input id="packTopicInput" type="text" required placeholder="Type subject or topic" class="flex-1 px-3.5 py-2.5 t-input text-sm" />
+            <input id="packYearInput" type="text" placeholder="Year / Sem" class="sm:w-36 px-3.5 py-2.5 t-input text-sm" />
+            <button id="packGenBtn" type="submit" class="btn-primary px-5 py-2.5 text-sm shrink-0">Generate</button>
+          </form>
+        </div>
+        <div class="lg:col-span-5 card p-5 sm:p-6 flex flex-col justify-between gap-3">
+          <div>
+            <h2 class="text-sm font-extrabold t-ink flex items-center gap-2"><i data-lucide="file-up" class="w-4 h-4 text-emerald-600"></i> Upload PDF / Photo Book</h2>
+            <p class="text-xs t-muted mt-0.5">Auto-renamed from content, added to Bookshelf.</p>
+          </div>
+          <label class="flex items-center justify-center gap-2 px-4 py-3 rounded-xl border-2 border-dashed border-emerald-500/50 bg-emerald-500/5 hover:border-emerald-500 cursor-pointer text-xs font-bold text-emerald-700">
+            <i data-lucide="upload" class="w-4 h-4"></i>
+            <span id="pdfUploadLabel">Upload PDF or Photo</span>
+            <input id="pdfPackInput" type="file" accept="application/pdf,.pdf,image/*" class="hidden" />
+          </label>
+        </div>
+      </div>
+
+      <div id="bookshelfWrap" class="hidden card p-5 space-y-3">
+        <div class="flex items-center justify-between"><h2 class="text-sm font-extrabold t-ink flex items-center gap-2"><i data-lucide="book-marked" class="w-4 h-4 text-amber-500"></i> Library Bookshelf</h2><span class="text-[11px] t-muted">Auto-titled covers</span></div>
+        <div id="bookshelfGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-6 gap-3.5"></div>
+      </div>
+      <div id="packsGrid" class="grid grid-cols-1 xl:grid-cols-2 gap-4"></div>
+    </section>
+
+    <!-- AI STUDY -->
+    <section id="view-study" class="hidden relative max-w-4xl mx-auto flex flex-col" style="height: calc(100dvh - 138px); min-height: 460px;">
+      <div class="flex items-center justify-between gap-2 pb-2.5 shrink-0">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <button id="studyMenuBtn" type="button" class="w-9 h-9 rounded-xl card-alt flex items-center justify-center t-ink shrink-0" style="border-color: var(--brand); color: var(--brand-ink);" aria-label="Open study menu">
+            <i data-lucide="menu" class="w-5 h-5"></i>
+          </button>
+          <div class="min-w-0">
+            <h1 id="studyHeaderTitle" class="text-base font-extrabold t-ink truncate">AI Study</h1>
+          </div>
+        </div>
+        <select id="studyDocSelect" class="px-2.5 py-1.5 t-input text-[11px] font-bold max-w-[180px] shrink-0">
+          <option value="">General</option>
+        </select>
+      </div>
+
+      <div id="studyMenuDrawer" class="hidden fixed inset-0 z-50 bg-black/40 backdrop-blur-sm">
+        <div class="w-64 max-w-[82vw] h-full card rounded-none rounded-r-3xl p-4 flex flex-col gap-2 shadow-2xl">
+          <div class="flex items-center justify-between pb-2 border-b" style="border-color: var(--border);">
+            <span class="text-sm font-extrabold t-ink">AI Study Menu</span>
+            <button id="studyMenuCloseBtn" type="button" class="p-1 t-muted hover:text-rose-500"><i data-lucide="x" class="w-5 h-5"></i></button>
+          </div>
+          <button type="button" data-study-tab="playground" class="study-menu-item flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold t-ink card-alt text-left"><i data-lucide="sparkles" class="w-4 h-4" style="color: var(--brand-ink);"></i> Playground</button>
+          <button type="button" data-study-tab="validator" class="study-menu-item flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold t-ink hover:bg-slate-500/10 text-left"><i data-lucide="sigma" class="w-4 h-4 text-purple-600"></i> Math Validator</button>
+          <button type="button" data-study-tab="practice" class="study-menu-item flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold t-ink hover:bg-slate-500/10 text-left"><i data-lucide="target" class="w-4 h-4 text-emerald-600"></i> Gap Practice</button>
+          <button type="button" data-study-tab="files" class="study-menu-item flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold t-ink hover:bg-slate-500/10 text-left"><i data-lucide="file-up" class="w-4 h-4 text-amber-600"></i> Files</button>
+          <button type="button" data-study-tab="readiness" class="study-menu-item flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold t-ink hover:bg-slate-500/10 text-left"><i data-lucide="activity" class="w-4 h-4 text-rose-500"></i> Readiness</button>
+        </div>
+      </div>
+
+      <div id="study-panel-playground" class="study-panel flex-1 card flex flex-col overflow-hidden min-h-0">
+        <div id="studyChatFeed" class="flex-1 overflow-y-auto p-4 space-y-3 text-sm">
+          <div class="card-alt p-3.5 rounded-2xl rounded-tl-md max-w-[85%] t-ink leading-relaxed" style="border-left: 3px solid var(--brand);">Ask anything or pick a file from the top menu to study directly from it.</div>
+        </div>
+        <form id="studyChatForm" class="p-2.5 border-t flex items-center gap-2 shrink-0" style="border-color: var(--border); background: var(--surface-alt);">
+          <input id="studyChatInput" type="text" required placeholder="Message AI Study…" class="flex-1 px-4 py-2 t-input text-sm rounded-full" />
+          <button type="submit" class="w-9 h-9 rounded-full btn-primary flex items-center justify-center shrink-0" aria-label="Send"><i data-lucide="send" class="w-4 h-4"></i></button>
+        </form>
+      </div>
+
+      <div id="study-panel-validator" class="study-panel hidden flex-1 card p-5 flex flex-col gap-3 overflow-y-auto">
+        <h2 class="text-sm font-extrabold t-ink flex items-center gap-2"><i data-lucide="sigma" class="w-4 h-4" style="color: var(--brand-ink);"></i> Math Validator</h2>
+        <textarea id="mathValInput" rows="5" placeholder="Paste problem &amp; your steps…" class="w-full p-3 t-input text-xs font-mono"></textarea>
+        <button id="mathValBtn" type="button" class="btn-primary px-5 py-2 text-xs self-start">Validate Steps</button>
+        <div id="mathValOut" class="hidden p-3.5 rounded-xl card-alt text-xs leading-relaxed"></div>
+      </div>
+
+      <div id="study-panel-practice" class="study-panel hidden flex-1 card p-5 flex flex-col gap-3 overflow-y-auto">
+        <h2 class="text-sm font-extrabold t-ink flex items-center gap-2"><i data-lucide="target" class="w-4 h-4 text-emerald-600"></i> Gap Practice</h2>
+        <button id="gapPracticeBtn" type="button" class="btn-primary px-5 py-2 text-xs self-start">Generate From My Gaps</button>
+        <div id="gapPracticeOut" class="hidden p-3.5 rounded-xl card-alt text-xs leading-relaxed overflow-y-auto"></div>
+      </div>
+
+      <div id="study-panel-files" class="study-panel hidden flex-1 card p-5 flex flex-col gap-3 overflow-y-auto">
+        <h2 class="text-sm font-extrabold t-ink flex items-center gap-2"><i data-lucide="file-up" class="w-4 h-4 text-amber-600"></i> Study Files</h2>
+        <label class="flex items-center justify-center gap-2 px-4 py-8 rounded-2xl border-2 border-dashed cursor-pointer text-xs font-bold hover:opacity-80" style="border-color: var(--brand); background: var(--brand-soft); color: var(--brand-ink);">
+          <i data-lucide="upload" class="w-5 h-5"></i> Choose PDF, TXT, or Markdown
+          <input id="studyFileInput" type="file" accept=".txt,.md,.pdf" class="hidden" />
+        </label>
+        <div id="studyFileStatus" class="text-xs t-muted"></div>
+      </div>
+
+      <div id="study-panel-readiness" class="study-panel hidden flex-1 card p-5 flex flex-col gap-3 overflow-y-auto">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-sm font-extrabold t-ink flex items-center gap-2"><i data-lucide="activity" class="w-4 h-4 text-rose-500"></i> Exam Readiness</h2>
+          <button id="runReadinessBtn" type="button" class="btn-primary px-4 py-2 text-xs">Run Check</button>
+        </div>
+        <div id="readinessPanel" class="hidden"><div id="readinessGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5"></div></div>
+      </div>
+    </section>
+
+    <!-- GOVERNANCE -->
+    <section id="view-governance" class="hidden space-y-5 max-w-6xl mx-auto">
+      <div class="hero-panel p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="relative z-10">
+          <span class="text-[10px] font-bold uppercase tracking-[0.22em] text-amber-300">Command Center</span>
+          <h1 class="text-xl sm:text-2xl font-extrabold mt-0.5">AI Exam Governance &amp; Security</h1>
+          <p class="text-xs text-slate-200 mt-0.5">Two-person approvals, secure vault, digital twin, analytics, audit logs.</p>
+        </div>
+        <button id="govExportAuditBtn" type="button" class="relative z-10 px-4 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold shrink-0 border border-white/25">Export Audit Log</button>
+      </div>
+
+      <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
+        <button type="button" data-gov-tab="approvals" class="gov-tab active px-3.5 py-2 rounded-xl card-alt text-xs font-bold shrink-0">Approvals &amp; Vault</button>
+        <button type="button" data-gov-tab="twin" class="gov-tab px-3.5 py-2 rounded-xl card-alt text-xs font-bold shrink-0">AI Digital Twin</button>
+        <button type="button" data-gov-tab="analytics" class="gov-tab px-3.5 py-2 rounded-xl card-alt text-xs font-bold shrink-0">Analytics</button>
+        <button type="button" data-gov-tab="security" class="gov-tab px-3.5 py-2 rounded-xl card-alt text-xs font-bold shrink-0">Security &amp; Audit</button>
+        <button type="button" data-gov-tab="custody" class="gov-tab px-3.5 py-2 rounded-xl card-alt text-xs font-bold shrink-0">Chain of Custody</button>
+      </div>
+
+      <div id="gov-approvals" class="gov-panel space-y-4">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div class="card stat-tile p-4 sm:p-5 space-y-1">
+            <div class="text-[10px] font-extrabold uppercase t-muted relative z-10">Two-Person AI Approval</div>
+            <div id="govPendingCount" class="text-3xl font-extrabold t-ink relative z-10">0</div>
+            <div class="text-[11px] t-muted relative z-10">Papers awaiting dual sign-off</div>
+          </div>
+          <div class="card stat-tile p-4 sm:p-5 space-y-1">
+            <div class="text-[10px] font-extrabold uppercase t-muted relative z-10">Assigned AI Exam Monitor</div>
+            <div class="text-sm font-extrabold text-emerald-600 flex items-center gap-1.5 mt-1 relative z-10"><span class="w-2 h-2 rounded-full bg-emerald-500 pulse-dot"></span>Sentinel-Pro v4 Active</div>
+            <div class="text-[11px] t-muted relative z-10">Schedules, timing &amp; irregularities</div>
+          </div>
+          <div class="card stat-tile p-4 sm:p-5 space-y-1">
+            <div class="text-[10px] font-extrabold uppercase t-muted relative z-10">Secure Release Vault</div>
+            <div id="govVaultCount" class="text-3xl font-extrabold relative z-10" style="color: var(--brand-ink);">0</div>
+            <div class="text-[11px] t-muted relative z-10">Authorized &amp; version-locked papers</div>
+          </div>
+        </div>
+        <div class="card p-5 space-y-3">
+          <h3 class="text-sm font-extrabold t-ink">Examination Approval Workflow &amp; Version Control</h3>
+          <div id="govPapersList" class="space-y-2.5 text-xs t-muted">Generate a paper in Exam Hall to start the two-person approval workflow.</div>
+        </div>
+      </div>
+
+      <div id="gov-twin" class="gov-panel hidden space-y-4">
+        <div class="card p-5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-extrabold t-ink flex items-center gap-1.5"><i data-lucide="cpu" class="w-4 h-4 text-purple-600"></i> AI Examination Digital Twin</h3>
+              <p class="text-[11px] t-muted">Simulates a virtual cohort of students attempting an exam before real students sit it.</p>
+            </div>
+            <button id="runTwinBtn" type="button" class="btn-primary px-4 py-2 text-xs">Run Digital Twin Simulation</button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <input id="twinCourseInput" type="text" placeholder="Exam / Course Title" value="SMA 201 — Calculus III (70 Marks)" class="px-3 py-2 t-input text-xs sm:col-span-2" />
+            <select id="twinCohortSize" class="px-3 py-2 t-input text-xs font-bold">
+              <option value="60">60 Virtual Students</option>
+              <option value="120" selected>120 Virtual Students</option>
+              <option value="300">300 Virtual Students</option>
+            </select>
+          </div>
+          <div id="twinResultBox" class="hidden space-y-3 pt-3 border-t" style="border-color: var(--border);"></div>
+        </div>
+      </div>
+
+      <div id="gov-analytics" class="gov-panel hidden space-y-4">
+        <div id="govAnalyticsKpis" class="grid grid-cols-2 lg:grid-cols-4 gap-3"></div>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="card p-5 space-y-3">
+            <h3 class="text-sm font-extrabold t-ink">Performance by Department / Course</h3>
+            <div id="govDeptBars" class="space-y-2.5 text-xs"></div>
+          </div>
+          <div class="card p-5 space-y-3">
+            <h3 class="text-sm font-extrabold t-ink">Common Mistakes &amp; Suggested Revision Areas</h3>
+            <div id="govMistakesList" class="space-y-2 text-xs"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="gov-security" class="gov-panel hidden space-y-4">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="card p-5 space-y-2.5">
+            <h3 class="text-sm font-extrabold t-ink flex items-center gap-1.5"><i data-lucide="alert-triangle" class="w-4 h-4 text-rose-500"></i> Suspicious Activity &amp; Exposure Tracker</h3>
+            <div id="govSuspiciousList" class="space-y-2 text-xs t-muted">No suspicious incidents detected yet.</div>
+          </div>
+          <div class="card p-5 space-y-2.5">
+            <h3 class="text-sm font-extrabold t-ink flex items-center gap-1.5"><i data-lucide="clipboard-list" class="w-4 h-4 text-amber-500"></i> Report Exam Incident / Conflict of Interest</h3>
+            <form id="govIncidentForm" class="space-y-2">
+              <select id="govIncType" class="w-full px-3 py-2 t-input text-xs font-bold">
+                <option value="Incident">Exam Incident</option>
+                <option value="Conflict of Interest">Conflict of Interest Declaration</option>
+                <option value="Irregularity">Irregularity Review Request</option>
+              </select>
+              <input id="govIncDesc" type="text" required placeholder="Brief description…" class="w-full px-3 py-2 t-input text-xs" />
+              <button type="submit" class="w-full btn-dark py-2 text-xs">Log Entry</button>
+            </form>
+          </div>
+        </div>
+        <div class="card p-5 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-extrabold t-ink">Tamper-Evident Audit Log (Hash-Chained)</h3>
+            <span id="govChainStatus" class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-extrabold">Chain Valid</span>
+          </div>
+          <div id="govAuditLog" class="space-y-1.5 max-h-72 overflow-y-auto text-[11px] font-mono"></div>
+        </div>
+      </div>
+
+      <div id="gov-custody" class="gov-panel hidden space-y-4">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="card p-5 space-y-2.5">
+            <h3 class="text-sm font-extrabold t-ink">Secure Result Amendment Workflow</h3>
+            <form id="govAmendForm" class="space-y-2">
+              <input id="amendExamRef" type="text" required placeholder="Paper / Receipt ID" class="w-full px-3 py-2 t-input text-xs" />
+              <div class="grid grid-cols-2 gap-2">
+                <input id="amendOldScore" type="number" placeholder="Original Score" required class="px-3 py-2 t-input text-xs" />
+                <input id="amendNewScore" type="number" placeholder="Amended Score" required class="px-3 py-2 t-input text-xs" />
+              </div>
+              <input id="amendReason" type="text" required placeholder="Verified reason for amendment…" class="w-full px-3 py-2 t-input text-xs" />
+              <button type="submit" class="w-full btn-primary py-2 text-xs">Submit Amendment for Dual Approval</button>
+            </form>
+            <div id="govAmendList" class="space-y-2 pt-2 text-xs t-muted"></div>
+          </div>
+          <div class="card p-5 space-y-2.5">
+            <h3 class="text-sm font-extrabold t-ink">Digital Chain of Custody</h3>
+            <div id="govCustodyList" class="space-y-2 text-xs t-muted">Every paper generation, hash seal, approval, download, and submission receipt is tracked here.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- WORKSPACE DRAWER -->
+    <div id="workspaceDrawer" class="hidden ws-drawer card flex flex-col overflow-hidden">
+      <div class="px-3.5 py-2.5 border-b flex items-center justify-between" style="border-color: var(--border); background: var(--surface-alt);">
+        <span class="text-xs font-extrabold t-ink flex items-center gap-1.5"><i data-lucide="notebook-pen" class="w-4 h-4" style="color: var(--brand-ink);"></i> Personal Exam Workspace</span>
+        <button type="button" onclick="document.getElementById('workspaceDrawer').classList.add('hidden')" class="text-xs font-bold t-muted">Close</button>
+      </div>
+      <textarea id="wsNotesArea" class="flex-1 p-3 bg-transparent text-xs t-ink outline-none resize-none font-mono" placeholder="Private scratchpad (auto-saved locally, cleared on submit)…"></textarea>
+    </div>
+
+    <!-- SETTINGS -->
+    <section id="view-settings" class="hidden space-y-4 max-w-2xl mx-auto">
+      <div class="card p-5 space-y-4">
+        <h2 class="text-sm font-extrabold t-ink flex items-center gap-2"><i data-lucide="user-cog" class="w-4 h-4" style="color: var(--brand-ink);"></i> Profile</h2>
+        <form id="editProfileForm" class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+          <div class="sm:col-span-2 flex flex-col items-center gap-1">
+            <div id="editProfAvatar" class="w-14 h-14 rounded-2xl overflow-hidden border flex items-center justify-center" style="background: var(--brand-soft); border-color: var(--border);"><i data-lucide="user" class="w-5 h-5" style="color: var(--brand-ink);"></i></div>
+            <label class="text-[10px] font-bold cursor-pointer hover:underline" style="color: var(--brand-ink);">Change<input id="editProfPhotoInput" type="file" accept="image/*" class="hidden" /></label>
+          </div>
+          <div class="sm:col-span-4"><label class="block text-[11px] font-bold t-muted mb-1">Full Name</label><input id="editProfName" type="text" required class="w-full px-3 py-2 t-input text-sm" /></div>
+          <div class="sm:col-span-4"><label class="block text-[11px] font-bold t-muted mb-1">University</label><input id="editProfUni" type="text" required value="UNIVERSITY OF NAIROBI" class="w-full px-3 py-2 t-input text-sm" /></div>
+          <div class="sm:col-span-2"><button type="submit" class="w-full btn-primary py-2 text-xs">Save</button></div>
+        </form>
+      </div>
+
+      <div class="card p-5 flex items-center justify-between gap-3">
+        <div>
+          <h2 class="text-sm font-extrabold t-ink flex items-center gap-2"><i data-lucide="award" class="w-4 h-4 text-amber-500"></i> Certificates</h2>
+          <p class="text-[11px] t-muted mt-0.5">View and download your earned certificates.</p>
+        </div>
+        <button id="settingsAllCertsBtn" type="button" class="btn-dark px-4 py-2 text-xs inline-flex items-center gap-2 shrink-0">All Certificates <span id="settingsCertsBadge" class="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-extrabold">0</span></button>
+      </div>
+
+      <div class="card p-5 space-y-3">
+        <button id="toggleAdvSettingsBtn" type="button" class="w-full flex items-center justify-between text-left" onclick="document.getElementById('advSettingsBody').classList.toggle('hidden')">
+          <span class="text-sm font-extrabold t-ink flex items-center gap-2"><i data-lucide="sliders-horizontal" class="w-4 h-4 t-muted"></i> Advanced Settings</span>
+          <span class="text-[11px] font-bold t-muted">Theme &amp; Fonts ▾</span>
+        </button>
+        <div id="advSettingsBody" class="hidden pt-3 border-t space-y-4" style="border-color: var(--border);">
+          <div class="space-y-2">
+            <div class="text-xs font-bold t-muted uppercase">Theme</div>
+            <div class="grid grid-cols-4 gap-2">
+              <button type="button" data-theme-opt="light" class="opt-card p-2.5 text-center space-y-1.5 rounded-2xl"><div class="w-7 h-7 rounded-full mx-auto" style="background: linear-gradient(135deg, #ffffff, #c7d2fe); border: 2px solid #a5b4fc;"></div><div class="text-[11px] font-bold">Light</div></button>
+              <button type="button" data-theme-opt="bluish" class="opt-card p-2.5 text-center space-y-1.5 rounded-2xl"><div class="w-7 h-7 rounded-full mx-auto" style="background: linear-gradient(135deg, #bae6fd, #0369a1); border: 2px solid #38bdf8;"></div><div class="text-[11px] font-bold">Bluish</div></button>
+              <button type="button" data-theme-opt="sepia" class="opt-card p-2.5 text-center space-y-1.5 rounded-2xl"><div class="w-7 h-7 rounded-full mx-auto" style="background: linear-gradient(135deg, #fef3c7, #92400e); border: 2px solid #d97706;"></div><div class="text-[11px] font-bold">Sepia</div></button>
+              <button type="button" data-theme-opt="dark" class="opt-card p-2.5 text-center space-y-1.5 rounded-2xl"><div class="w-7 h-7 rounded-full mx-auto" style="background: linear-gradient(135deg, #7c5cff, #050816); border: 2px solid #7c5cff;"></div><div class="text-[11px] font-bold">Dark</div></button>
+            </div>
+          </div>
+          <div class="space-y-2">
+            <div class="text-xs font-bold t-muted uppercase">Font Size</div>
+            <div class="grid grid-cols-4 gap-2">
+              <button type="button" data-font-opt="14" class="opt-card py-2 text-xs font-bold">14px</button>
+              <button type="button" data-font-opt="16" class="opt-card py-2 text-sm font-bold">16px</button>
+              <button type="button" data-font-opt="18" class="opt-card py-2 text-base font-bold">18px</button>
+              <button type="button" data-font-opt="20" class="opt-card py-2 text-lg font-bold">20px</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card p-5 flex items-center justify-between gap-3">
+        <div>
+          <h2 class="text-sm font-extrabold t-ink flex items-center gap-2"><i data-lucide="volume-2" class="w-4 h-4" style="color: var(--brand-ink);"></i> Sound Effects</h2>
+          <p class="text-[11px] t-muted mt-0.5">Clicks, chimes, exam fanfare &amp; message pops across the app.</p>
+        </div>
+        <label class="inline-flex items-center gap-2 cursor-pointer shrink-0">
+          <span id="soundStateLabel" class="text-[11px] font-bold t-muted">On</span>
+          <input id="soundToggle" type="checkbox" checked class="w-5 h-5 accent-violet-600 cursor-pointer" aria-label="Toggle sound effects" />
+        </label>
+      </div>
+
+      <div class="hidden">
+        <input id="prefSoundChk" type="checkbox" checked />
+        <input id="prefSyncChk" type="checkbox" checked />
+        <input id="prefLowDataChk" type="checkbox" />
+        <input id="prefNightChk" type="checkbox" />
+        <span id="walletBadge"></span>
+        <div id="walletTxns"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== MOBILE BOTTOM NAV ==================== -->
+  <nav class="app-chrome bottom-nav md:hidden fixed bottom-0 inset-x-0 z-40 grid grid-cols-6 text-[10px] font-semibold px-1.5 py-1.5" aria-label="Mobile">
+    <button type="button" data-route="home" class="mob-btn active py-2 flex flex-col items-center gap-0.5"><i data-lucide="home" class="w-5 h-5"></i><span>Home</span></button>
+    <button type="button" data-route="hall" class="mob-btn py-2 flex flex-col items-center gap-0.5"><i data-lucide="building-2" class="w-5 h-5"></i><span>Hall</span></button>
+    <button type="button" data-route="study" class="mob-btn py-2 flex flex-col items-center gap-0.5"><i data-lucide="sparkles" class="w-5 h-5"></i><span>AI Study</span></button>
+    <button type="button" data-route="users" class="mob-btn py-2 flex flex-col items-center gap-0.5"><i data-lucide="messages-square" class="w-5 h-5"></i><span>Users</span></button>
+    <button type="button" data-route="packs" class="mob-btn py-2 flex flex-col items-center gap-0.5"><i data-lucide="library" class="w-5 h-5"></i><span>Packs</span></button>
+    <button type="button" data-route="settings" class="mob-btn py-2 flex flex-col items-center gap-0.5"><i data-lucide="settings" class="w-5 h-5"></i><span>More</span></button>
+  </nav>
+
+  <!-- ==================== SCRIPTS (Correct Order) ==================== -->
+  <script src="./exam-hub-core.js"></script>
+  <script src="./exam-hub-features.js"></script>
+  <script src="./exam-hub-modules.js"></script>
+  <script src="./exam-hub-papers.js"></script>
+  <script src="./exam-hub-pro.js"></script>
+  <script src="./forge-upgrades.js"></script>
+
+  <!-- Final Lucide icon render pass -->
+  <script>
+    if (window.lucide?.createIcons) {
+      try { window.lucide.createIcons(); } catch (e) {}
+    }
+  </script>
+</body>
+</html>
