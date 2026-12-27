@@ -1,7 +1,7 @@
 {
   "name": "forge-workspace",
   "version": "1.0.0",
-  "description": "Astral Exam Hub Pro + Forge AI Proxy",
+  "description": "Astral Exam Hub Pro + Forge Agent + Forge AI Proxy",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
