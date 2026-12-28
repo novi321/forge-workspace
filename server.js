@@ -348,17 +348,19 @@ async function runPixabay(prompt) {
   if (!PIXABAY.key) {
     throw new Error("IMG_KEY_PIXABAY missing in Render Environment");
   }
-  const cleaned =
-    String(prompt || "")
-      .replace(
-        /^(please\s+)?(generate|create|make|draw|show|find|get)?\s*(an?|the)?\s*(image|photo|picture|pic|illustration|drawing)?\s*(of|for|showing)?\s*/i,
-        ""
-      )
-      .trim();
+  const cleaned = String(prompt || "")
+    .replace(
+      /^(please\s+)?(generate|create|make|draw|show|find|get)?\s*(an?|the)?\s*(image|photo|picture|pic|illustration|drawing)?\s*(of|for|showing)?\s*/i,
+      ""
+    )
+    .trim()
+    .split(/\s+/)
+    .filter(function (w) {
+      return !/^(a|an|the|of|for|with|and|or|to|in|on|at|by|is|are|was|were|be|been|being)$/i.test(w);
+    })
+    .join(" ");
 
-  if (!cleaned) {
-    throw new Error("Empty image query");
-  }
+  if (!cleaned) throw new Error("Empty image query");
 
   const url =
     PIXABAY.url +
@@ -381,9 +383,7 @@ async function runPixabay(prompt) {
     .map(function (h) { return h.largeImageURL || h.webformatURL; })
     .filter(Boolean);
 
-  if (!hits.length) {
-    throw new Error("No Pixabay hits for: " + cleaned);
-  }
+  if (!hits.length) throw new Error("No Pixabay hits for: " + cleaned);
 
   return {
     url: hits[0],
