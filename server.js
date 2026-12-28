@@ -1,4 +1,4 @@
-/* Astral Forge Proxy — 6-key Gemini pool + modes + Pixabay vision verification + citations */
+/* Astral Forge Proxy — 6-key Gemini pool + modes + Pixabay vision verification + DuckDuckGo search */
 const express = require("express");
 const cors = require("cors");
 
@@ -39,7 +39,7 @@ function getMode(mode) {
       name: "fast",
       maxOutputTokens: 1200,
       timeoutMs: 15000,
-      system: "Be brief and direct. Use valid LaTeX ($...$ and $$...$$). Include markdown links for citations when referencing facts.",
+      system: "Be brief and direct. Use valid LaTeX ($...$ and $$...$$). Include markdown links [Source](https://...) when citing facts.",
     };
   }
   if (m === "enhanced" || m === "research") {
@@ -173,6 +173,115 @@ async function askGemini(prompt, system, images, modeCfg) {
   throw lastErr || new Error("All Gemini keys failed");
 }
 
+/* ---------- DUCKDUCKGO SEARCH ---------- */
+async function ddgInstant(q) {
+  try {
+    const url = "https://api.duckduckgo.com/?q=" + encodeURIComponent(q) + "&format=json&no_html=1&skip_disambig=1";
+    const r = await fetchT(url, {
+      headers: { "User-Agent": "Mozilla/5.0 (compatible; ForgeBot/1.0)" }
+    }, 12000);
+    const j = await r.json().catch(() => ({}));
+    const out = [];
+    if (j.AbstractText && j.AbstractURL) {
+      out.push({
+        title: j.Heading || q,
+        snippet: j.AbstractText,
+        url: j.AbstractURL,
+        domain: (j.AbstractSource || new URL(j.AbstractURL).hostname)
+      });
+    }
+    if (Array.isArray(j.Results)) {
+      for (const x of j.Results.slice(0, 6)) {
+        if (x.FirstURL && x.Text) out.push({
+          title: x.Text.slice(0, 90),
+          snippet: x.Text,
+          url: x.FirstURL,
+          domain: new URL(x.FirstURL).hostname
+        });
+      }
+    }
+    if (Array.isArray(j.RelatedTopics)) {
+      for (const x of j.RelatedTopics.slice(0, 8)) {
+        if (x.FirstURL && x.Text) out.push({
+          title: x.Text.slice(0, 90),
+          snippet: x.Text,
+          url: x.FirstURL,
+          domain: new URL(x.FirstURL).hostname
+        });
+        if (Array.isArray(x.Topics)) {
+          for (const t of x.Topics.slice(0, 4)) {
+            if (t.FirstURL && t.Text) out.push({
+              title: t.Text.slice(0, 90),
+              snippet: t.Text,
+              url: t.FirstURL,
+              domain: new URL(t.FirstURL).hostname
+            });
+          }
+        }
+      }
+    }
+    return out;
+  } catch (e) {
+    console.error("[ddgInstant]", e.message);
+    return [];
+  }
+}
+
+async function ddgHtml(q) {
+  try {
+    const url = "https://html.duckduckgo.com/html/?q=" + encodeURIComponent(q);
+    const r = await fetchT(url, {
+      headers: {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36",
+        "Accept-Language": "en-US,en;q=0.9"
+      }
+    }, 15000);
+    const html = await r.text();
+    const out = [];
+    const re = /<a[^>]*class="result__a"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>[\s\S]*?<a[^>]*class="result__snippet"[^>]*>([\s\S]*?)<\/a>/gi;
+    let m;
+    while ((m = re.exec(html)) !== null && out.length < 10) {
+      let href = m[1];
+      const uddg = href.match(/[?&]uddg=([^&]+)/);
+      if (uddg) href = decodeURIComponent(uddg[1]);
+      if (!/^https?:\/\//i.test(href)) continue;
+      const strip = (s) => s.replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/&#x27;/g, "'").replace(/&quot;/g, '"').trim();
+      out.push({
+        title: strip(m[2]).slice(0, 120),
+        snippet: strip(m[3]).slice(0, 260),
+        url: href,
+        domain: new URL(href).hostname
+      });
+    }
+    return out;
+  } catch (e) {
+    console.error("[ddgHtml]", e.message);
+    return [];
+  }
+}
+
+async function ddgSearch(q) {
+  const instant = await ddgInstant(q);
+  const html = instant.length >= 4 ? [] : await ddgHtml(q);
+  const all = [...instant, ...html];
+  const seen = new Set();
+  const deduped = [];
+  for (const r of all) {
+    if (!r.url || seen.has(r.url)) continue;
+    seen.add(r.url);
+    deduped.push(r);
+    if (deduped.length >= 8) break;
+  }
+  return deduped;
+}
+
+app.get("/api/search", async function (req, res) {
+  const q = String(req.query.q || req.query.query || "").trim();
+  if (!q) return res.status(400).json({ ok: false, error: "q required" });
+  const results = await ddgSearch(q);
+  res.json({ ok: true, query: q, results });
+});
+
 /* ---------- /api/ai ---------- */
 app.post("/api/ai", async function (req, res) {
   const b = req.body || {};
@@ -180,13 +289,26 @@ app.post("/api/ai", async function (req, res) {
   if (!userText) return res.status(400).json({ ok: false, error: "Empty prompt" });
 
   const cfg = getMode(b.mode);
+  let sources = [];
+  if (b.enableSearch) sources = await ddgSearch(userText);
+
+  const sourceContext = sources.length
+    ? "\n\nWeb search results (cite using [Title](URL)):\n" + sources.map((s, i) => `${i + 1}. ${s.title} — ${s.snippet} (${s.url})`).join("\n")
+    : "";
   const hist = historyToText(b.history || []);
-  const fullPrompt = (hist ? hist + "\n" : "") + userText;
+  const fullPrompt = (hist ? hist + "\n" : "") + userText + sourceContext;
   const sysPrompt = b.system || cfg.system;
 
   try {
     const out = await askGemini(fullPrompt, sysPrompt, b.images || [], cfg);
-    res.json({ ok: true, provider: "gemini_pool", mode: cfg.name, text: out.text, usage: out.usage });
+    res.json({
+      ok: true,
+      provider: "gemini_pool",
+      mode: cfg.name,
+      text: out.text,
+      usage: out.usage,
+      sources: sources
+    });
   } catch (e) {
     console.error("[/api/ai error]", e.message);
     res.status(502).json({ ok: false, error: e.message });
@@ -221,9 +343,18 @@ app.post("/api/chat", async function (req, res) {
     return res.end();
   }
 
+  let searchSources = [];
+  if (b.enableSearch) {
+    searchSources = await ddgSearch(userText);
+    send({ type: "search", queries: [userText], sources: searchSources });
+  }
+
+  const sourceContext = searchSources.length
+    ? "\n\nWeb search results (cite using [Title](URL)):\n" + searchSources.map((s, i) => `${i + 1}. ${s.title} — ${s.snippet} (${s.url})`).join("\n")
+    : "";
   const hist = historyToText(b.history || []);
   const sysPrompt = b.system || cfg.system;
-  const fullPrompt = (hist ? hist + "\n" : "") + "User: " + userText;
+  const fullPrompt = (hist ? hist + "\n" : "") + "User: " + userText + sourceContext;
 
   const body = {
     systemInstruction: { parts: [{ text: sysPrompt }] },
@@ -302,7 +433,7 @@ app.post("/api/chat", async function (req, res) {
     }
 
     if (!sentAny && !closed) send({ type: "error", text: "Empty response from model" });
-    send({ type: "done", usage, provider: "gemini_pool", mode: cfg.name });
+    send({ type: "done", usage, provider: "gemini_pool", mode: cfg.name, queries: [userText], sources: searchSources });
   } catch (e) {
     if (!closed) {
       console.error("[/api/chat error]", e.message);
