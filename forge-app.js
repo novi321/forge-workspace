@@ -1,4 +1,4 @@
-/* Forge App — fully debugged (proxy URL, modes, image generation, JSON safety) */
+/* Forge App — fully debugged (proxy = forge-proxy.onrender.com, modes, image generation) */
 const LONG_PASTE_LIMIT = 200;
 let attachments = [];
 let docxCount = 1;
@@ -155,7 +155,8 @@ function toggleActivityCard(btn) {
   btn.querySelector('.act-chevron').textContent = collapsed ? '>' : '^';
 }
 
-const FORGE_API_BASE = 'https://forge-app-05b1.onrender.com';
+/* ─── BACKEND URL (your actual forge-proxy deployment) ─── */
+const FORGE_API_BASE = 'https://forge-proxy.onrender.com';
 
 function modeToBackend(level) {
   switch (String(level || '').toLowerCase()) {
