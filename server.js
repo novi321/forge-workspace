@@ -1,162 +1,269 @@
-/* Astral Forge Proxy — TESTING MODE
- * 1 Gemini key + Pixabay only. No failover, no hidden fallbacks.
- * Prove the chain works, then scale up later.
+```javascript
+/* Astral Forge Proxy — CLEAN TESTING MODE
+ * 1 Gemini key (AI_KEY_1) + Pixabay (IMG_KEY_PIXABAY).
+ * Uses Node 18+/20+ built-in fetch (no node-fetch crash) and no express.static(".").
  */
 const express = require("express");
 const cors = require("cors");
-const fetch = require("node-fetch");
 
 const app = express();
 app.use(cors());
 app.use(express.json({ limit: "2mb" }));
-app.use(express.static("."));
 
-// ---------- 1 Gemini text key (for testing) ----------
 const GEMINI = {
   url: "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
-  key: process.env.AI_KEY_1,
+  key: process.env.AI_KEY_1 || "",
 };
 
-// ---------- Pixabay image key (for testing) ----------
 const PIXABAY = {
   url: "https://pixabay.com/api/",
-  key: process.env.IMG_KEY_PIXABAY,
+  key: process.env.IMG_KEY_PIXABAY || "",
 };
 
 async function fetchT(url, opts = {}, ms = 25000) {
   const ctrl = new AbortController();
   const id = setTimeout(() => ctrl.abort(), ms);
-  try { return await fetch(url, { ...opts, signal: ctrl.signal }); }
-  finally { clearTimeout(id); }
+  try {
+    return await fetch(url, { ...opts, signal: ctrl.signal });
+  } finally {
+    clearTimeout(id);
+  }
 }
 
-// ---------- HEALTH ----------
-app.get("/health", (_req, res) => {
+function historyToText(history) {
+  if (!Array.isArray(history) || !history.length) return "";
+  return history
+    .map((h) => {
+      const role = h?.role === "user" ? "User" : "Assistant";
+      const txt = h?.text ?? h?.content ?? h?.parts?.[0]?.text ?? "";
+      return txt ? `${role}: ${txt}` : "";
+    })
+    .filter(Boolean)
+    .join("\n");
+}
+
+// ---------- HEALTH (/health and /api/health) ----------
+function healthHandler(_req, res) {
   res.json({
     ok: true,
     mode: "TESTING",
-    geminiConfigured: !!GEMINI.key,
-    pixabayConfigured: !!PIXABAY.key,
+    geminiConfigured: Boolean(GEMINI.key),
+    pixabayConfigured: Boolean(PIXABAY.key),
   });
-});
+}
+app.get("/health", healthHandler);
+app.get("/api/health", healthHandler);
 
-// ---------- TEXT: /api/ai ----------
+// ---------- GEMINI HELPER ----------
 async function askGemini(prompt, system) {
-  if (!GEMINI.key) throw new Error("AI_KEY_1 missing");
-  const url = `${GEMINI.url}?key=${GEMINI.key}`;
+  if (!GEMINI.key) throw new Error("AI_KEY_1 missing in Render Environment");
   const body = {
     systemInstruction: { parts: [{ text: system }] },
     contents: [{ role: "user", parts: [{ text: prompt }] }],
     generationConfig: { temperature: 0.4 },
   };
-  const r = await fetchT(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }, 30000);
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.error?.message || j.message || `HTTP ${r.status}`);
+  const r = await fetchT(
+    GEMINI.url,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": GEMINI.key,
+      },
+      body: JSON.stringify(body),
+    },
+    30000
+  );
+  const raw = await r.text();
+  let j = {};
+  try { j = JSON.parse(raw); } catch {}
+  if (!r.ok) {
+    const msg = j.error?.message || j.message || raw.slice(0, 200) || `HTTP ${r.status}`;
+    throw new Error(`Gemini HTTP ${r.status}: ${msg}`);
+  }
   const parts = j.candidates?.[0]?.content?.parts || [];
-  const text = parts.map(x => x?.text || "").filter(t => t.trim()).join("").trim();
-  if (!text) throw new Error(`Empty response (finishReason: ${j.candidates?.[0]?.finishReason || "unknown"})`);
+  const text = parts.map((x) => x?.text || "").filter((t) => t.trim()).join("").trim();
+  if (!text) {
+    throw new Error(`Empty Gemini response (finishReason: ${j.candidates?.[0]?.finishReason || "unknown"})`);
+  }
   return { text, usage: j.usageMetadata || null };
 }
 
+// ---------- TEXT: /api/ai ----------
 app.post("/api/ai", async (req, res) => {
-  const { prompt, message, system } = req.body || {};
+  const { prompt, message, system, history = [] } = req.body || {};
   const userText = prompt || message || "";
-  const sysPrompt = system || "You are Astral Exam Hub AI Tutor. Use valid LaTeX ($...$ and $$...$$) for math.";
   if (!userText) return res.status(400).json({ ok: false, error: "Empty prompt" });
+  const hist = historyToText(history);
+  const fullPrompt = `${hist ? hist + "\n" : ""}${userText}`;
+  const sysPrompt = system || "You are Forge AI. Use valid LaTeX ($...$ and $$...$$) for math. Be clear and helpful.";
   try {
-    const { text, usage } = await askGemini(userText, sysPrompt);
+    const { text, usage } = await askGemini(fullPrompt, sysPrompt);
     res.json({ ok: true, provider: "gemini_1", text, usage });
   } catch (e) {
+    console.error("[/api/ai error]", e.message);
     res.status(502).json({ ok: false, error: e.message });
   }
 });
 
-// ---------- STREAMING: /api/chat ----------
+// ---------- STREAMING: /api/chat (NDJSON) ----------
 app.post("/api/chat", async (req, res) => {
-  const { message, history = [], thinking = true } = req.body || {};
-  if (!message) return res.status(400).json({ ok: false, error: "Empty message" });
+  const { message, prompt, history = [], thinking = true } = req.body || {};
+  const userText = message || prompt || "";
+  if (!userText) return res.status(400).json({ ok: false, error: "Empty message" });
 
   res.setHeader("Content-Type", "application/x-ndjson; charset=utf-8");
-  res.setHeader("Cache-Control", "no-cache");
+  res.setHeader("Cache-Control", "no-cache, no-transform");
   res.setHeader("X-Accel-Buffering", "no");
   res.flushHeaders?.();
 
-  const send = obj => { try { res.write(JSON.stringify(obj) + "\n"); } catch {} };
+  let closed = false;
+  req.on("close", () => { closed = true; });
+  const send = (obj) => {
+    if (!closed && !res.writableEnded) {
+      try { res.write(JSON.stringify(obj) + "\n"); } catch {}
+    }
+  };
 
-  const historyStr = Array.isArray(history) && history.length
-    ? history.map(h => `${h.role === "user" ? "Student" : "Tutor"}: ${h.text}`).join("\n") : "";
-  const sysPrompt = "You are Astral Exam Hub AI Tutor. Use valid LaTeX ($...$ and $$...$$) for math. Be clear and helpful.";
-  const fullPrompt = `${historyStr ? historyStr + "\n" : ""}Student: ${message}`;
+  const hist = historyToText(history);
+  const sysPrompt = "You are Forge AI. Use valid LaTeX ($...$ and $$...$$) for math. Be clear and helpful.";
+  const fullPrompt = `${hist ? hist + "\n" : ""}User: ${userText}`;
 
   if (thinking) send({ type: "thinking", text: "Thinking…" });
 
   try {
     const { text, usage } = await askGemini(fullPrompt, sysPrompt);
     const words = text.split(/(\s+)/);
-    for (const w of words) { send({ type: "answer", text: w }); await new Promise(r => setTimeout(r, 5)); }
+    for (const w of words) {
+      if (closed) break;
+      send({ type: "answer", text: w });
+      await new Promise((r) => setTimeout(r, 4));
+    }
     send({ type: "done", usage, provider: "gemini_1" });
   } catch (e) {
+    console.error("[/api/chat error]", e.message);
     send({ type: "error", text: e.message });
+    send({ type: "done" });
   }
-  res.end();
+  if (!res.writableEnded) res.end();
 });
 
-// ---------- IMAGE: Pixabay only (for testing) ----------
+// ---------- IMAGE: Pixabay (IMG_KEY_PIXABAY) ----------
 async function runPixabay(prompt) {
-  if (!PIXABAY.key) throw new Error("IMG_KEY_PIXABAY missing");
+  if (!PIXABAY.key) throw new Error("IMG_KEY_PIXABAY missing in Render Environment");
   const cleaned = String(prompt)
     .replace(/^(please\s+)?(generate|create|make|draw|show|find|get)?\s*(an?|the)?\s*(image|photo|picture|pic|illustration|drawing)?\s*(of|for|showing)?\s*/i, "")
-    .trim() || prompt;
-  const url = `${PIXABAY.url}?key=${PIXABAY.key}&q=${encodeURIComponent(cleaned)}&image_type=photo&per_page=6&safesearch=true`;
+    .trim() || String(prompt);
+  const url = `${PIXABAY.url}?key=${encodeURIComponent(PIXABAY.key)}&q=${encodeURIComponent(cleaned)}&image_type=photo&per_page=6&safesearch=true`;
   const r = await fetchT(url, { method: "GET" }, 15000);
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
-  const hits = (j.hits || []).map(h => h.largeImageURL).filter(Boolean);
+  const raw = await r.text();
+  let j = {};
+  try { j = JSON.parse(raw); } catch {}
+  if (!r.ok) {
+    throw new Error(`Pixabay HTTP ${r.status}: ${raw.slice(0, 160)}`);
+  }
+  const hits = (j.hits || []).map((h) => h.largeImageURL).filter(Boolean);
   if (!hits.length) throw new Error(`No Pixabay hits for "${cleaned}"`);
-  return { url: hits[0], candidates: hits.slice(1).map(u => ({ url: u })), query: cleaned };
+  return { url: hits[0], candidates: hits.slice(1).map((u) => ({ url: u })), query: cleaned };
 }
 
-app.post("/api/image", async (req, res) => {
+async function handleImage(req, res) {
   const { prompt } = req.body || {};
   if (!prompt) return res.status(400).json({ ok: false, error: "Prompt required" });
   try {
     const r = await runPixabay(prompt);
     res.json({ ok: true, source: "pixabay", provider: "pixabay", url: r.url, candidates: r.candidates, query: r.query });
   } catch (e) {
+    console.error("[/api/image error]", e.message);
     res.status(502).json({ ok: false, error: e.message });
   }
-});
+}
+app.post("/api/image", handleImage);
+app.post("/api/image/smart", handleImage);
 
-app.post("/api/image/smart", async (req, res) => {
-  const { prompt } = req.body || {};
-  if (!prompt) return res.status(400).json({ ok: false, error: "Prompt required" });
+// ---------- Safe URL Fetcher for Forge CLI ----------
+function isPrivateHost(hostname) {
+  const h = String(hostname || "").toLowerCase();
+  if (!h || h === "localhost" || h.endsWith(".local") || h.endsWith(".internal") || h === "::1" || h === "0.0.0.0") return true;
+  const m = h.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (m) {
+    const [a, b] = [Number(m[1]), Number(m[2])];
+    if (a === 10 || a === 127 || a === 0) return true;
+    if (a === 169 && b === 254) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 192 && b === 168) return true;
+  }
+  return false;
+}
+
+app.get("/api/fetch-url", async (req, res) => {
+  const raw = String(req.query.url || "").trim();
+  let parsed;
+  try { parsed = new URL(raw); } catch { return res.status(400).json({ error: "Invalid URL" }); }
+  if (!/^https?:$/i.test(parsed.protocol)) return res.status(400).json({ error: "Only http/https allowed" });
+  if (isPrivateHost(parsed.hostname)) return res.status(403).json({ error: "Private host blocked" });
   try {
-    const r = await runPixabay(prompt);
-    res.json({ ok: true, source: "pixabay", provider: "pixabay", url: r.url, candidates: r.candidates, query: r.query, pageURL: null });
+    const r = await fetchT(parsed.href, { headers: { "User-Agent": "ForgeCLI/1.0" } }, 12000);
+    const body = await r.text();
+    res.json({ url: parsed.href, status: r.status, ok: r.ok, bytes: Buffer.byteLength(body, "utf8"), body: body.slice(0, 60000) });
   } catch (e) {
-    res.status(502).json({ ok: false, error: e.message });
+    res.status(502).json({ error: e.message });
   }
 });
 
-// ---------- Past papers proxy routes (unchanged) ----------
+// ---------- Past papers proxy routes ----------
 app.get("/api/papers/chuka", async (req, res) => {
   const q = req.query.q || "calculus";
   try {
     const r = await fetchT(`https://repository.chuka.ac.ke/server/api/discover/search/objects?query=${encodeURIComponent(q)}&size=10`);
     res.json(await r.json());
-  } catch (e) { res.status(502).json({ error: e.message }); }
+  } catch (e) {
+    res.status(502).json({ error: e.message });
+  }
 });
-app.get("/api/papers/oai", async (_req, res) => {
+
+app.get("/api/papers/oai", async (req, res) => {
+  const base = String(req.query.base || "https://karuspace.karu.ac.ke/oai/request");
   try {
-    const r = await fetchT(`https://repository.karatina.ac.ke/oai/request?verb=ListRecords&metadataPrefix=oai_dc&set=collections`);
-    res.json(await r.json());
-  } catch (e) { res.status(502).json({ error: e.message }); }
+    const r = await fetchT(`${base}?verb=ListRecords&metadataPrefix=oai_dc`);
+    const xml = await r.text();
+    res.setHeader("Content-Type", "application/xml; charset=utf-8");
+    res.send(xml);
+  } catch (e) {
+    res.status(502).json({ error: e.message });
+  }
 });
+
 app.get("/api/papers/strathmore", async (req, res) => {
-  const target = req.query.url || "https://su-plus.strathmore.edu/";
-  try { const r = await fetchT(target); res.json({ status: r.status, url: target }); }
-  catch (e) { res.status(502).json({ error: e.message }); }
+  const target = String(req.query.url || "https://su-plus.strathmore.edu/");
+  if (!/^https?:\/\//i.test(target)) return res.status(400).json({ error: "Invalid url" });
+  try {
+    const r = await fetchT(target);
+    const html = await r.text();
+    const pdfs = Array.from(new Set([...html.matchAll(/href=["']([^"']+\.pdf(?:\?[^"']*)?)["']/gi)].map((m) => {
+      try { return new URL(m[1], target).href; } catch { return m[1]; }
+    })));
+    res.json({ ok: true, count: pdfs.length, pdfs });
+  } catch (e) {
+    res.status(502).json({ error: e.message });
+  }
+});
+
+app.get("/api/papers/pdf", async (req, res) => {
+  const pdfUrl = String(req.query.url || "").trim();
+  if (!/^https?:\/\//i.test(pdfUrl)) return res.status(400).json({ error: "Invalid PDF URL" });
+  try {
+    const r = await fetchT(pdfUrl, {}, 25000);
+    if (!r.ok) return res.status(502).json({ error: `PDF HTTP ${r.status}` });
+    const buf = Buffer.from(await r.arrayBuffer());
+    if (buf.length < 4 || buf.subarray(0, 4).toString("ascii") !== "%PDF") return res.status(422).json({ error: "Not a valid PDF" });
+    res.setHeader("Content-Type", "application/pdf");
+    res.send(buf);
+  } catch (e) {
+    res.status(502).json({ error: e.message });
+  }
 });
 
 const PORT = process.env.PORT || 10000;
 app.listen(PORT, () => console.log(`Astral Forge Proxy TESTING MODE live on port ${PORT}`));
+```
