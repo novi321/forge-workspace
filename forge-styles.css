@@ -1,63 +1,49 @@
-.forge-reply, .turn-body, .code-shell pre, .live-code-pane {
-  overflow-wrap: anywhere;
-  word-break: break-word;
+.fs-cli-shell {
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - 118px);
+  min-height: 0;
 }
-.code-shell pre, .live-code-pane {
-  max-height: 420px;
-  overflow: auto;
-  white-space: pre;
+.fs-cli-pane { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+.fs-cli-out {
+  flex: 1;
+  overflow-y: auto;
+  padding: 10px 12px 96px;
   -webkit-overflow-scrolling: touch;
 }
-.turn-body { padding-bottom: 28px; }
-
-.inline-preview-card {
-  position: relative;
-  border: 1px solid rgba(255,255,255,0.1);
-  border-radius: 14px;
-  overflow: hidden;
-  background: #0f172a;
+.fs-cli-input-row {
+  position: sticky;
+  bottom: 0;
+  background: #0b0d12;
+  padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid rgba(255,255,255,0.08);
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  z-index: 5;
 }
-.inline-preview-card .ip-stage {
-  position: relative;
-  height: 360px;
+.fs-cli-in {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(255,255,255,0.12);
+  background: #11141b;
+  color: #e5e7eb;
 }
-.inline-preview-card iframe {
-  position: absolute;
+.fs-cli-quick {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 6px 10px;
+  flex-wrap: nowrap;
+  scrollbar-width: none;
+}
+.fs-cli-quick::-webkit-scrollbar { display: none; }
+.fs-modal#fsCliModal {
+  position: fixed;
   inset: 0;
-  width: 100%;
-  height: 100%;
-  border: none;
-  background: #0f172a;
-  clip-path: inset(50% 0 50% 0);
-  transition: clip-path 0.15s linear;
-}
-.build-scanline {
-  position: absolute;
-  left: 0; right: 0;
-  height: 2px;
-  background: linear-gradient(90deg, transparent, #60a5fa, transparent);
-  animation: scan 1.2s linear infinite;
-  z-index: 3;
-}
-@keyframes scan { 0%{top:0;opacity:.9;} 50%{top:50%;opacity:1;} 100%{top:100%;opacity:.9;} }
-.build-stream-text {
-  position: absolute;
-  inset: 0;
-  padding: 10px;
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  color: #93c5fd;
-  background: rgba(2,6,23,0.65);
+  z-index: 200;
   overflow: hidden;
-  white-space: pre-wrap;
-  pointer-events: none;
-  z-index: 2;
-}
-
-/* Citation link pills */
-.cite-link {
-  color: #60a5fa;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  word-break: break-all;
 }
