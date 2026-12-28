@@ -1,4 +1,4 @@
-/* Forge Studio — CLI, Gallery, Memory (clean, CLI-only commands, auto-build + ZIP) */
+/* Forge Studio — clean (CLI-only commands, no code dumps, auto-build + ZIP, WASM runners) */
 (function () {
   "use strict";
 
@@ -63,6 +63,7 @@
 
   async function remoteGet(path) { try { const r = await fetch(`${CFG.storeBase}/${path}.json`); return r.ok ? await r.json() : null; } catch { return null; } }
   async function remotePut(path, data) { try { await fetch(`${CFG.storeBase}/${path}.json`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) }); } catch {} }
+
   async function uploadAsset(fileOrBlob, filename) {
     const fd = new FormData();
     fd.append("file", fileOrBlob, filename || "asset");
@@ -181,7 +182,6 @@
     return j.text || j.reply || j.answer || j.response || j.choices?.[0]?.message?.content || "";
   }
 
-  /* ---------- Parse multi-file code blocks ---------- */
   function applyCodeBlocksToFiles(text, defaultHtmlName = "index.html") {
     const blocks = [];
     const re = /```([a-zA-Z0-9_-]*)?\s*\n([\s\S]*?)```/g;
@@ -567,7 +567,6 @@
       const zip = await packageZip(buildTask);
       cliLog(`Packaged project: ${zip.name} (type 'zip' to download)`, "ok");
 
-      // Jump to Preview tab cleanly
       const pvBtn = document.querySelector('[data-ctab="preview"]');
       if (pvBtn) pvBtn.click();
 
@@ -586,10 +585,7 @@
       if (q && !(`${x.name} ${x.prompt} ${x.format}`.toLowerCase().includes(q))) return false;
       return true;
     });
-    if (!list.length) {
-      grid.innerHTML = `<div class="fs-empty">No items yet.</div>`;
-      return;
-    }
+    if (!list.length) { grid.innerHTML = `<div class="fs-empty">No items yet.</div>`; return; }
     const labelMap = { "ai-photo": "AI Photo", "upload-photo": "Upload", "file": "File" };
     grid.innerHTML = list.map((it) => `
       <div class="fs-gal-card">
@@ -606,10 +602,7 @@
       </div>
     `).join("");
     grid.querySelectorAll("[data-gdel]").forEach((b) => {
-      b.onclick = () => {
-        writeLS(LS.gallery, getGallery().filter((x) => x.id !== b.dataset.gdel));
-        renderGallery();
-      };
+      b.onclick = () => { writeLS(LS.gallery, getGallery().filter((x) => x.id !== b.dataset.gdel)); renderGallery(); };
     });
   }
 
@@ -618,10 +611,7 @@
     if (!box) return;
     const q = (document.getElementById("fsMemSearch")?.value || "").toLowerCase();
     const list = getMemories().filter((m) => !q || `${m.title} ${m.snippet} ${m.query}`.toLowerCase().includes(q));
-    if (!list.length) {
-      box.innerHTML = `<div class="fs-empty">No saved search results yet.</div>`;
-      return;
-    }
+    if (!list.length) { box.innerHTML = `<div class="fs-empty">No saved search results yet.</div>`; return; }
     box.innerHTML = list.map((m) => `
       <div class="fs-mem-card">
         <div class="fs-mem-head">
@@ -636,10 +626,7 @@
       </div>
     `).join("");
     box.querySelectorAll("[data-mdel]").forEach((b) => {
-      b.onclick = () => {
-        writeLS(LS.memory, getMemories().filter((x) => x.id !== b.dataset.mdel));
-        renderMemory();
-      };
+      b.onclick = () => { writeLS(LS.memory, getMemories().filter((x) => x.id !== b.dataset.mdel)); renderMemory(); };
     });
   }
 
