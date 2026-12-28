@@ -1,8 +1,14 @@
-const overlayStack = [];
-function pushOverlayHistory(tag) {
-  if (!overlayStack.length) history.pushState({ forgeOverlay: tag }, '', location.href);
-  overlayStack.push(tag);
-}
+/* Forge App — clean full build (attachments, dual build preview, citations, back button) */
+const LONG_PASTE_LIMIT = 200;
+let attachments = [];
+let docxCount = 1;
+let enhanceLevel = 'Standard';
+let activeAgent = null;
+let callType = 'audio';
+let callStream = null;
+let ehState = { theme: 'light', font: 15, certs: 3, units: ['SMA 2101 · Calculus II', 'SCS 2104 · Data Structures'], hallTab: 'start', studyTab: 'playground' };
+
+/* ---------- Back-button / history ---------- */
 window.addEventListener('popstate', () => {
   const m = document.getElementById('forgePreviewModal');
   if (m && !m.classList.contains('hidden')) { m.classList.add('hidden'); return; }
@@ -17,68 +23,12 @@ window.addEventListener('popstate', () => {
   const sb = document.getElementById('sidebar');
   if (sb && sb.classList.contains('open')) { toggleSidebar(false); return; }
 });
-/* Forge App — full clean build */
-const LONG_PASTE_LIMIT = 200;
-let attachments = [];
-let docxCount = 1;
-let enhanceLevel = 'Standard';
-let activeAgent = null;
-let callType = 'audio';
-let callStream = null;
-let ehState = { theme: 'light', font: 15, certs: 3, units: ['SMA 2101 · Calculus II', 'SCS 2104 · Data Structures'], hallTab: 'start', studyTab: 'playground' };
-
-/* ---------- Back-button / history handling ---------- */
-const overlayStack = [];
-function pushOverlayHistory(tag) {
-  if (!overlayStack.length) {
-    history.pushState({ forgeOverlay: tag }, '', location.href);
-  }
-  overlayStack.push(tag);
-}
-function popOverlayHistory(tag) {
-  const idx = overlayStack.lastIndexOf(tag);
-  if (idx >= 0) {
-    overlayStack.splice(idx, 1);
-    if (history.state && history.state.forgeOverlay === tag) {
-      history.back();
-    }
-  }
-}
-window.addEventListener('popstate', () => {
-  // Close topmost overlay when phone back button pressed
-  const m = document.getElementById('forgePreviewModal');
-  if (m && !m.classList.contains('hidden')) {
-    m.classList.add('hidden');
-    return;
-  }
-  const eh = document.getElementById('examHubOverlay');
-  if (eh && !eh.classList.contains('hidden')) {
-    eh.classList.add('hidden');
-    return;
-  }
-  const cli = document.getElementById('fsCliModal');
-  if (cli && cli.classList.contains('open')) {
-    cli.classList.remove('open');
-    document.body.classList.remove('cli-open');
-    return;
-  }
-  const gal = document.getElementById('fsGalModal');
-  if (gal && gal.classList.contains('open')) { gal.classList.remove('open'); return; }
-  const mem = document.getElementById('fsMemModal');
-  if (mem && mem.classList.contains('open')) { mem.classList.remove('open'); return; }
-  const sb = document.getElementById('sidebar');
-  if (sb && sb.classList.contains('open')) { toggleSidebar(false); return; }
-});
 
 function toggleSidebar(open) {
   document.getElementById('sidebar').classList.toggle('open', open);
   document.getElementById('drawerBackdrop').classList.toggle('open', open);
 }
-
-function toggleOverflow(e) {
-  e.stopPropagation();
-  document.getElementById('overflowMenu')?.classList.toggle('hidden');
-}
+function toggleOverflow(e) { e.stopPropagation(); document.getElementById('overflowMenu')?.classList.toggle('hidden'); }
 function hideOverflow() { document.getElementById('overflowMenu')?.classList.add('hidden'); }
 function toggleEnhanceMenu(e) { e.stopPropagation(); document.getElementById('enhanceMenu')?.classList.toggle('hidden'); }
 
@@ -155,13 +105,11 @@ function selectAgent(name) {
   inp.focus();
   toast(`${name} selected`);
 }
-
 function clearAgent() {
   activeAgent = null;
   renderActiveAgent();
   document.getElementById('promptInput').placeholder = 'Message Forge...';
 }
-
 function renderActiveAgent() {
   const row = document.getElementById('activeAgentRow');
   if (!activeAgent) { row.classList.add('hidden'); row.innerHTML = ''; return; }
@@ -223,7 +171,7 @@ function modeToBackend(level) {
   }
 }
 
-/* ---------- Markdown + LaTeX + Citations + Code blocks ---------- */
+/* ---------- Markdown + LaTeX + citations + code ---------- */
 function formatCleanMarkdown(raw) {
   if (!raw) return '';
   const mathSlots = [];
@@ -247,7 +195,6 @@ function formatCleanMarkdown(raw) {
 
   t = escapeHtml(t);
 
-  // citations: [text](https://...)
   t = t.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a class="cite-link" href="$2" target="_blank" rel="noopener">$1</a>');
   t = t.replace(/(^|\s)(https?:\/\/[^\s<]+)/g, '$1<a class="cite-link" href="$2" target="_blank" rel="noopener">$2</a>');
 
@@ -336,7 +283,7 @@ async function handlePickedFiles(fileList, kind) {
       mimeType: f.type || (isImg ? 'image/jpeg' : 'text/plain'),
       size: f.size,
       lines: Math.max(1, Math.round(f.size / 1024)) + ' KB',
-      thumbUrl: isImg ? URL.createObjectURL(f) : null, // blob URL preview
+      thumbUrl: isImg ? URL.createObjectURL(f) : null,
       content: '',
       imageBase64: ''
     };
@@ -449,13 +396,11 @@ function deleteSavedSite(id) {
   renderSitesList();
   toast('Removed');
 }
-
 function openSavedSite(id) {
   const s = savedSites.find(x => x.id === id);
   if (!s || !s.html) return;
   openCleanPreviewModal(s.name, s.html);
 }
-
 function downloadSavedSite(id) {
   const fn = runtimeDownloaders.get(id);
   if (fn) { fn(); return; }
@@ -463,11 +408,8 @@ function downloadSavedSite(id) {
   if (s?.html) {
     triggerBlobDownload(new Blob([s.html], { type: 'text/html;charset=utf-8' }), safeFileSlug(s.name) + '.html');
     toast('Downloaded HTML');
-  } else {
-    toast('Re-open chat to regenerate this file');
-  }
+  } else toast('Re-open chat to regenerate this file');
 }
-
 function renderSitesList() {
   const el = document.getElementById('sitesList');
   if (!el) return;
@@ -490,7 +432,7 @@ function renderSitesList() {
   `).join('');
 }
 
-/* ---------- Preview modal (back-button closes it) ---------- */
+/* ---------- Preview modal ---------- */
 function ensurePreviewModal() {
   let m = document.getElementById('forgePreviewModal');
   if (m) return m;
@@ -509,16 +451,13 @@ function ensurePreviewModal() {
   document.body.appendChild(m);
   return m;
 }
-
 function openCleanPreviewModal(title, htmlContent) {
   const m = ensurePreviewModal();
   m.classList.remove('hidden');
   m.querySelector('#fpmTitle').textContent = title || 'Preview';
   m.querySelector('#fpmFrame').srcdoc = htmlContent || '';
-  const dlBtn = m.querySelector('#fpmDlBtn');
-  dlBtn.onclick = () => triggerBlobDownload(new Blob([htmlContent], { type: 'text/html;charset=utf-8' }), safeFileSlug(title) + '.html');
+  m.querySelector('#fpmDlBtn').onclick = () => triggerBlobDownload(new Blob([htmlContent], { type: 'text/html;charset=utf-8' }), safeFileSlug(title) + '.html');
 }
-
 function closeCleanPreviewModal() {
   const m = document.getElementById('forgePreviewModal');
   if (m) m.classList.add('hidden');
@@ -683,10 +622,7 @@ function createThinkingPanel({ container, label, body, sites }) {
   const lbl = typeof label === 'string' ? document.querySelector(label) : label;
   const bod = typeof body === 'string' ? document.querySelector(body) : body;
   const sitesEl = typeof sites === 'string' ? document.querySelector(sites) : sites;
-  let userToggled = false;
-  let streaming = false;
-  let started = Date.now();
-  let timer = null;
+  let userToggled = false, streaming = false, started = Date.now(), timer = null;
   el.addEventListener('toggle', () => { if (!streaming) userToggled = true; });
   return {
     start(initialLabel = 'Thinking…') {
@@ -702,15 +638,12 @@ function createThinkingPanel({ container, label, body, sites }) {
     },
     append(text) {
       if (!text) return;
-      el.hidden = false;
-      bod.textContent += text;
-      bod.scrollTop = bod.scrollHeight;
+      el.hidden = false; bod.textContent += text; bod.scrollTop = bod.scrollHeight;
     },
     setSites(queries = [], sources = []) {
       if (!sitesEl || (!queries.length && !sources.length)) return;
       sitesEl.classList.remove('hidden');
-      const sHtml = sources.slice(0, 6).map(s => `<a class="src-pill" href="${escapeHtml(s.url)}" target="_blank" rel="noopener">${escapeHtml(s.domain || s.title || s.url)}</a>`).join('');
-      sitesEl.innerHTML = sHtml;
+      sitesEl.innerHTML = sources.slice(0, 6).map(s => `<a class="src-pill" href="${escapeHtml(s.url)}" target="_blank" rel="noopener">${escapeHtml(s.domain || s.title || s.url)}</a>`).join('');
     },
     end(doneLabel) {
       streaming = false; clearInterval(timer);
@@ -759,16 +692,12 @@ function validateHtml(html) {
 function safeFileSlug(title) {
   return String(title || 'forge-output').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48) || 'forge-output';
 }
-
 function triggerBlobDownload(blob, filename) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  a.click();
+  a.href = url; a.download = filename; a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
-
 async function downloadImageUrl(url, name = 'forge-image') {
   try {
     const res = await fetch(url);
@@ -776,9 +705,7 @@ async function downloadImageUrl(url, name = 'forge-image') {
     const ext = (blob.type.includes('png') ? 'png' : blob.type.includes('webp') ? 'webp' : 'jpg');
     triggerBlobDownload(blob, `${safeFileSlug(name)}.${ext}`);
     toast('Image downloaded');
-  } catch {
-    window.open(url, '_blank', 'noopener');
-  }
+  } catch { window.open(url, '_blank', 'noopener'); }
 }
 
 async function downloadDocxFile(title, markdownText) {
@@ -794,9 +721,7 @@ async function downloadDocxFile(title, markdownText) {
         if (/^#{1,3}\s+/.test(line)) {
           const lvl = (line.match(/^#+/) || ['#'])[0].length;
           children.push(new Paragraph({ text: line.replace(/^#{1,3}\s+/, '').replace(/\*\*/g, ''), heading: lvl === 1 ? HeadingLevel.HEADING_1 : lvl === 2 ? HeadingLevel.HEADING_2 : HeadingLevel.HEADING_3 }));
-        } else {
-          children.push(new Paragraph({ children: [new TextRun(line.replace(/\*\*/g, '').replace(/^[-*]\s+/, '• '))] }));
-        }
+        } else children.push(new Paragraph({ children: [new TextRun(line.replace(/\*\*/g, '').replace(/^[-*]\s+/, '• '))] }));
       }
       const doc = new Document({ sections: [{ properties: {}, children }] });
       triggerBlobDownload(await Packer.toBlob(doc), filename);
@@ -857,7 +782,6 @@ function renderMessageActions(tid) {
     <div class="src-viewbox hidden" id="src_${tid}"></div>
   `;
 }
-
 function copyTurn(tid) {
   const t = turnRegistry.get(tid);
   if (!t) return;
@@ -873,7 +797,7 @@ function exportTurn(tid) {
   const t = turnRegistry.get(tid);
   if (!t) return;
   if (t.html) { triggerBlobDownload(new Blob([t.html], { type: 'text/html;charset=utf-8' }), safeFileSlug(t.prompt) + '.html'); toast('Exported HTML'); }
-  else { downloadDocxFile(t.prompt.slice(0, 48), t.rawText || ''); }
+  else downloadDocxFile(t.prompt.slice(0, 48), t.rawText || '');
 }
 async function shareTurn(tid) {
   const t = turnRegistry.get(tid);
@@ -892,11 +816,7 @@ function toggleSrcBox(tid) {
   const sourcesHtml = (t.sources || []).length
     ? `<div>${t.sources.map(s => `<a class="src-pill" style="margin:2px 4px 0 0;" href="${escapeHtml(s.url)}" target="_blank" rel="noopener">${escapeHtml(s.domain || s.title || s.url)}</a>`).join('')}</div>`
     : '';
-  box.innerHTML = `
-    <span class="src-tag">FORGE AI</span>
-    <div>${escapeHtml(t.elapsed || '-')} · ${estTokens} tokens · ${(t.rawText || '').length} chars</div>
-    ${sourcesHtml}
-  `;
+  box.innerHTML = `<span class="src-tag">FORGE AI</span><div>${escapeHtml(t.elapsed || '-')} · ${estTokens} tokens · ${(t.rawText || '').length} chars</div>${sourcesHtml}`;
   box.classList.remove('hidden');
 }
 
@@ -923,12 +843,8 @@ async function downloadAppZip(id) {
     const blob = await zip.generateAsync({ type: 'blob' });
     triggerBlobDownload(blob, `${slug}.zip`);
     toast(`Downloaded ${slug}.zip`);
-  } catch {
-    toast('ZIP failed — downloaded HTML instead');
-    downloadGeneratedHtml(id);
-  }
+  } catch { toast('ZIP failed — downloaded HTML instead'); downloadGeneratedHtml(id); }
 }
-
 function togglePreviewPane(pid, mode) {
   const card = document.querySelector(`[data-pid="${pid}"]`);
   if (!card) return;
@@ -936,7 +852,6 @@ function togglePreviewPane(pid, mode) {
   card.querySelector('.live-code-pane').classList.toggle('hidden', mode !== 'code');
   card.querySelectorAll('.pv-tab').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
 }
-
 function openImageFullscreen(imgUrl, titleText) {
   const m = ensurePreviewModal();
   m.classList.remove('hidden');
@@ -977,7 +892,7 @@ async function streamForgeAI({ prompt, history = [], images = [], mode = 'Standa
         else if (msg.type === 'answer' && msg.text) { answerText += msg.text; handlers.onAnswer?.(msg.text, answerText); }
         else if (msg.type === 'search') { queries = msg.queries || queries; sources = msg.sources || sources; handlers.onSearch?.(queries, sources); }
         else if (msg.type === 'done') { if (msg.usage) usage = msg.usage; if (msg.queries) queries = msg.queries; if (msg.sources) sources = msg.sources; }
-        else if (msg.type === 'error') { streamErr = msg.text || msg.error || 'Stream error'; }
+        else if (msg.type === 'error') streamErr = msg.text || msg.error || 'Stream error';
       }
     }
     if (streamErr && !answerText) throw new Error(streamErr);
@@ -1281,7 +1196,7 @@ async function submitPrompt() {
     bodyEl.innerHTML = `<div class="forge-reply" style="color:var(--fg-3);">…</div>`;
     const replyEl = bodyEl.querySelector('.forge-reply');
 
-    let finalPrompt = promptWithFiles; // attachments always included
+    let finalPrompt = promptWithFiles;
     if (isSlides) finalPrompt = `Create a complete presentation for: "${userText}". Respond ONLY with valid JSON: {"title":"...","slides":[{"title":"...","bullets":["...","..."]}]} (5-7 slides).`;
     else if (isSheets) finalPrompt = `Create a structured spreadsheet for: "${userText}". Respond ONLY with valid JSON: {"title":"...","rows":[["Col1","Col2"],["v1","v2"]]} (6-12 rows).`;
     else if (isResearch) finalPrompt = `Write a thorough, complete long-form research essay on: "${userText}" with headings, evidence, markdown citation links [Source](https://...), and conclusion.`;
