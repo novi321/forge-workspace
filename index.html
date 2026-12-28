@@ -938,205 +938,337 @@ input[type="radio"] { display: none !important; }
 
 </style>
 <style>
-/* Native Astral Exam Hub Component (matches Forge dark UI; zero iframe) */
+/* Native Astral Exam Hub UI (Warm Cream / Amber Theme + Full Dark Mode, Scoped to #examHubOverlay) */
 #examHubOverlay {
   position: fixed;
   inset: 0;
   z-index: 90;
-  display: flex;
-  flex-direction: column;
-  background: #0b0c10;
-  color: #f4f4f5;
-  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  overflow-y: auto;
+  overflow-x: hidden;
+  background: #fdf6e9;
+  color: #1a1a1a;
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  -webkit-tap-highlight-color: transparent;
+  padding-bottom: 110px;
+  background-size: cover;
+  background-position: center;
+  background-attachment: fixed;
+  transition: background-color .25s ease, color .25s ease;
 }
 #examHubOverlay.hidden { display: none !important; }
+#examHubOverlay.exam-mode { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#examHubOverlay *, #examHubOverlay *::before, #examHubOverlay *::after { box-sizing: border-box; }
+#examHubOverlay button { cursor: pointer; border: none; background: none; font: inherit; color: inherit; }
+#examHubOverlay .ah-hidden { display: none !important; }
 
-.ah-head {
+/* Dark Mode */
+#examHubOverlay.ah-dark { background: #16110d; color: #f5f0e6; }
+#examHubOverlay.ah-dark .ah-topbar { background: rgba(22,17,13,.94); border-bottom: 1px solid #33271e; }
+#examHubOverlay.ah-dark .ah-card,
+#examHubOverlay.ah-dark .ah-feed-card,
+#examHubOverlay.ah-dark .ah-post-item,
+#examHubOverlay.ah-dark .ah-count-card,
+#examHubOverlay.ah-dark .ah-form-card,
+#examHubOverlay.ah-dark .ah-pack-card,
+#examHubOverlay.ah-dark .ah-pager-card,
+#examHubOverlay.ah-dark .ah-chat-wrap,
+#examHubOverlay.ah-dark .ah-ai-chat-box,
+#examHubOverlay.ah-dark .ah-modal-box,
+#examHubOverlay.ah-dark .ah-tabs,
+#examHubOverlay.ah-dark .ah-ai-menu-panel {
+  background: #221a14;
+  border-color: #3d2f23;
+  color: #f5f0e6;
+}
+#examHubOverlay.ah-dark .ah-section p,
+#examHubOverlay.ah-dark .ah-card a.ah-muted,
+#examHubOverlay.ah-dark .ah-feed-head small,
+#examHubOverlay.ah-dark .ah-hint,
+#examHubOverlay.ah-dark .ah-pack-card p,
+#examHubOverlay.ah-dark .ah-setting-row p { color: #b8a898; }
+#examHubOverlay.ah-dark .ah-icon-btn,
+#examHubOverlay.ah-dark .ah-ai-pill,
+#examHubOverlay.ah-dark .ah-cat-chip,
+#examHubOverlay.ah-dark .ah-pack-tag,
+#examHubOverlay.ah-dark .ah-user-pill,
+#examHubOverlay.ah-dark .ah-seg button {
+  background: #2c221a;
+  border-color: #463628;
+  color: #f5f0e6;
+}
+#examHubOverlay.ah-dark .ah-icon-btn svg { fill: #f5f0e6; }
+#examHubOverlay.ah-dark input,
+#examHubOverlay.ah-dark textarea,
+#examHubOverlay.ah-dark select {
+  background: #1a1410;
+  border-color: #463628;
+  color: #f5f0e6;
+}
+#examHubOverlay.ah-dark .ah-online-bar,
+#examHubOverlay.ah-dark .ah-chat-input { background: #1c1510; border-color: #3d2f23; }
+#examHubOverlay.ah-dark .ah-bubble.in { background: #2e241b; color: #f5f0e6; }
+#examHubOverlay.ah-dark .ah-ai-question-block { background: #1a1410; border-color: #3d2f23; }
+#examHubOverlay.ah-dark .ah-ai-question-head { background: #2b2118; color: #f5f0e6; }
+#examHubOverlay.ah-dark .ah-ai-question-body { border-top-color: #3d2f23; color: #e8dfd3; }
+#examHubOverlay.ah-dark .ah-bottom { background: rgba(34,26,20,.96); border: 1px solid #3d2f23; }
+#examHubOverlay.ah-dark .ah-nav-item { color: #b8a898; }
+#examHubOverlay.ah-dark .ah-nav-item svg { fill: #b8a898; }
+#examHubOverlay.ah-dark .ah-nav-item.active { background: #3b2612; color: #ffad5c; }
+#examHubOverlay.ah-dark .ah-nav-item.active svg { fill: #ffad5c; }
+#examHubOverlay.ah-dark .ah-btn-light { background: #342920; color: #f5f0e6; }
+#examHubOverlay.ah-dark .ah-setting-row { border-bottom-color: #3d2f23; }
+#examHubOverlay.ah-dark .ah-hist-item,
+#examHubOverlay.ah-dark .ah-unit-row { background: #2b2118; border-color: #3d2f23; color: #f5f0e6; }
+#examHubOverlay.ah-dark .ah-back-forge { background: #2c221a; border-color: #463628; color: #f5f0e6; }
+#examHubOverlay.ah-dark .ah-live { background: #3b2a10; color: #ffcc66; }
+
+/* Topbar */
+.ah-topbar {
   display: flex;
-  align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 12px 16px;
-  border-bottom: 1px solid rgba(255,255,255,0.08);
-  background: #111319;
-}
-.ah-brand {
-  display: flex;
   align-items: center;
-  gap: 8px;
-  font-weight: 700;
-  font-size: 15px;
-  letter-spacing: -0.01em;
-}
-.ah-pill {
-  font-size: 10.5px;
-  font-weight: 600;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: rgba(59,130,246,0.16);
-  color: #93c5fd;
-  border: 1px solid rgba(59,130,246,0.28);
-}
-.ah-back {
-  padding: 7px 12px;
-  border-radius: 10px;
-  border: 1px solid rgba(255,255,255,0.14);
-  background: rgba(255,255,255,0.05);
-  color: #f4f4f5;
-  font-size: 12.5px;
-  font-weight: 600;
-  cursor: pointer;
-}
-.ah-back:hover { background: rgba(255,255,255,0.1); }
-
-.ah-tabs {
-  display: flex;
-  gap: 6px;
   padding: 10px 14px;
-  overflow-x: auto;
-  border-bottom: 1px solid rgba(255,255,255,0.07);
-  background: #0e1015;
-  scrollbar-width: none;
+  background: rgba(253,246,233,.94);
+  backdrop-filter: blur(8px);
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  border-bottom: 1px solid rgba(194,84,0,.08);
 }
-.ah-tabs::-webkit-scrollbar { display: none; }
-.ah-tab {
-  flex: 0 0 auto;
-  padding: 7px 13px;
-  border-radius: 999px;
-  border: 1px solid rgba(255,255,255,0.1);
-  background: rgba(255,255,255,0.03);
-  color: #a1a1aa;
-  font-size: 12.5px;
-  font-weight: 600;
-  cursor: pointer;
-}
-.ah-tab.active {
-  background: #2563eb;
-  border-color: #3b82f6;
-  color: #fff;
-}
-
-.ah-body {
-  flex: 1;
-  overflow-y: auto;
-  padding: 16px;
-  max-width: 820px;
-  width: 100%;
-  margin: 0 auto;
-  box-sizing: border-box;
-}
-.ah-panel { display: none; flex-direction: column; gap: 12px; }
-.ah-panel.active { display: flex; }
-
-.ah-card {
-  background: #13161f;
-  border: 1px solid rgba(255,255,255,0.08);
-  border-radius: 14px;
-  padding: 14px;
-}
-.ah-row {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-  align-items: center;
-}
-.ah-input, .ah-select, .ah-textarea {
-  flex: 1;
-  min-width: 140px;
-  background: #0b0d13;
-  border: 1px solid rgba(255,255,255,0.14);
-  border-radius: 10px;
-  color: #f4f4f5;
-  padding: 9px 12px;
-  font-size: 13.5px;
-  font-family: inherit;
-  outline: none;
-}
-.ah-input:focus, .ah-select:focus, .ah-textarea:focus {
-  border-color: #3b82f6;
-}
-.ah-textarea { min-height: 90px; resize: vertical; width: 100%; box-sizing: border-box; }
-.ah-btn {
-  padding: 9px 14px;
-  border-radius: 10px;
-  border: 1px solid rgba(255,255,255,0.12);
-  background: rgba(255,255,255,0.06);
-  color: #f4f4f5;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-}
-.ah-btn.primary { background: #2563eb; border-color: #3b82f6; color: #fff; }
-.ah-btn.danger { background: rgba(239,68,68,0.15); border-color: rgba(239,68,68,0.3); color: #fca5a5; }
-.ah-btn:disabled { opacity: 0.55; cursor: not-allowed; }
-
-.ah-list { display: flex; flex-direction: column; gap: 8px; }
-.ah-item {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
-  padding: 12px;
-  border-radius: 12px;
-  background: #0d1017;
-  border: 1px solid rgba(255,255,255,0.07);
-}
-.ah-item-title { font-weight: 600; font-size: 13.5px; color: #f4f4f5; }
-.ah-item-sub { font-size: 12px; color: #94a3b8; margin-top: 3px; }
-.ah-link {
-  color: #60a5fa;
-  font-size: 12px;
-  font-weight: 600;
-  text-decoration: none;
+.ah-logo-row { display: flex; gap: 8px; align-items: center; min-width: 0; }
+.ah-logo { width: 32px; height: 32px; border-radius: 50%; background: #111; display: flex; align-items: center; justify-content: center; overflow: hidden; flex-shrink: 0; }
+.ah-logo img { width: 100%; height: 100%; object-fit: cover; }
+.ah-topbar h1 { font-size: 15px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ah-topbar h1 span { color: #c25400; }
+.ah-pill-top { display: flex; gap: 6px; align-items: center; flex-shrink: 0; }
+.ah-live { background: #fff0c2; color: #7a4a00; padding: 4px 8px; border-radius: 20px; font-size: 10px; font-weight: 700; }
+.ah-back-forge {
+  padding: 5px 10px;
+  border-radius: 20px;
+  background: #fff;
+  border: 1px solid #ffe0b0;
+  font-size: 11px;
+  font-weight: 700;
+  color: #2b1a08;
   white-space: nowrap;
 }
-.ah-link:hover { text-decoration: underline; }
-.ah-muted { font-size: 12.5px; color: #94a3b8; }
+.ah-icon-btn { width: 32px; height: 32px; border-radius: 50%; background: #fff; border: 1px solid #eee; display: flex; align-items: center; justify-content: center; }
+.ah-icon-btn svg { width: 17px; height: 17px; fill: #333; }
+.ah-avatar { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; border: 1.5px solid #c25400; cursor: pointer; }
 
-.ah-flashcard {
-  min-height: 150px;
+/* Container max-width for crisp PC + Mobile layout */
+.ah-page { display: none; max-width: 780px; margin: 0 auto; }
+.ah-page.active { display: block; }
+
+/* Hero */
+.ah-hero {
+  margin: 10px 14px;
+  background: linear-gradient(135deg,#2b1a08,#5a2e00,#c67b00);
+  border-radius: 18px;
+  padding: 16px;
+  color: #fff;
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  padding: 20px;
-  border-radius: 16px;
-  background: linear-gradient(145deg, #161b26, #0f131c);
-  border: 1px solid rgba(59,130,246,0.28);
-  cursor: pointer;
-  user-select: none;
+  gap: 12px;
+  position: relative;
+  overflow: hidden;
+  align-items: flex-start;
 }
-.ah-fc-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: #60a5fa; margin-bottom: 8px; }
-.ah-fc-text { font-size: 16px; font-weight: 600; line-height: 1.5; }
+.ah-hero-avatar { width: 52px; height: 52px; border-radius: 50%; object-fit: cover; border: 2px solid #ffcc00; flex-shrink: 0; }
+.ah-hero small { font-size: 9px; letter-spacing: 1.5px; color: #ffcc80; font-weight: 700; }
+.ah-badge { background: #1a5c2e; color: #fff; padding: 2px 7px; border-radius: 20px; font-size: 9px; margin-left: 4px; font-weight: 700; }
+.ah-hero h2 { font-size: 19px; margin: 3px 0 1px; font-weight: 800; color: #fff; }
+.ah-hero p { font-size: 10px; letter-spacing: .5px; color: #eee; }
+.ah-hero-btns { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+.ah-streak { background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.2); border-radius: 12px; padding: 6px 8px; display: flex; align-items: center; gap: 6px; flex: 1; min-width: 120px; }
+.ah-streak b { font-size: 10px; display: block; color: #fff; }
+.ah-streak span { font-size: 10px; color: #eee; }
+.ah-pill { padding: 7px 11px; border-radius: 10px; font-weight: 700; font-size: 11px; display: flex; align-items: center; gap: 4px; }
+.ah-pill.yellow { background: #ffcc00; color: #111; }
+.ah-pill.orange { background: #e67e00; color: #fff; }
 
-.ah-timer-display {
-  font-family: 'JetBrains Mono', ui-monospace, monospace;
-  font-size: 52px;
-  font-weight: 700;
-  text-align: center;
-  letter-spacing: 0.04em;
-  margin: 12px 0;
-  color: #60a5fa;
-}
-.ah-gpa-big {
-  font-size: 36px;
-  font-weight: 800;
-  color: #34d399;
-}
-.ah-answer {
-  white-space: pre-wrap;
-  line-height: 1.6;
-  font-size: 13.5px;
-  color: #e4e4e7;
+/* Grid & Cards */
+.ah-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 0 14px; }
+.ah-card { background: rgba(255,247,232,.96); border: 1px solid #ffe8c2; border-radius: 16px; padding: 12px; }
+.ah-card-top { display: flex; justify-content: space-between; align-items: center; }
+.ah-card-top small { font-size: 9px; color: #666; letter-spacing: 1px; font-weight: 700; }
+.ah-card h3 { font-size: 28px; margin: 8px 0 2px; font-weight: 800; }
+.ah-card a { font-size: 11px; text-decoration: none; font-weight: 700; cursor: pointer; display: inline-block; }
+.ah-section { padding: 14px 14px 4px; }
+.ah-section h3 { font-size: 17px; font-weight: 800; }
+.ah-section p { font-size: 11px; color: #666; margin-top: 2px; line-height: 1.4; }
+.ah-feed-card, .ah-post-item, .ah-count-card, .ah-form-card, .ah-pack-card {
+  background: #fff;
+  border: 1px solid #ffe8c2;
+  border-radius: 18px;
+  padding: 14px;
+  margin: 10px 14px;
 }
 
+/* Posts & Collapsible AI */
+.ah-feed-head { display: flex; gap: 8px; align-items: flex-start; }
+.ah-feed-head img { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
+.ah-feed-head b { font-size: 13px; }
+.ah-feed-head small { font-size: 10px; color: #888; display: block; }
+.ah-tag { font-size: 8px; font-weight: 700; padding: 3px 7px; border-radius: 20px; display: inline-block; }
+.ah-tag-orange { background: #fff0c2; color: #7a4a00; }
+.ah-tag-blue { background: #e0f2ff; color: #007bff; }
+.ah-tag-brown { background: #f5e6d0; color: #7a4a00; }
+.ah-tag-green { background: #d8f5e0; color: #0a7a42; }
+.ah-tag-yellow { background: #ffcc00; color: #000; }
 
-.ddg-badge-wrap{display:inline-flex;align-items:center;gap:5px;margin-top:8px;position:relative;}
-.ddg-mini-btn{width:20px;height:20px;border-radius:50%;border:1px solid rgba(255,255,255,0.16);background:#de5833;color:#fff;font-size:10px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;line-height:1;}
-.ddg-pop{position:relative;margin-top:6px;background:#141720;border:1px solid rgba(255,255,255,0.12);border-radius:10px;padding:8px 10px;font-size:11.5px;display:flex;flex-direction:column;gap:5px;max-width:100%;}
-.ddg-pop a{color:#60a5fa;text-decoration:none;word-break:break-word;}
-.ddg-pop a:hover{text-decoration:underline;}
+#examHubOverlay textarea,
+#examHubOverlay input:not([type="checkbox"]),
+#examHubOverlay select {
+  width: 100%;
+  border: 1px solid #ffe0b0;
+  border-radius: 12px;
+  padding: 10px;
+  background: #fffdf8;
+  color: #1a1a1a;
+  outline: none;
+  font-size: 13px;
+  margin-top: 6px;
+}
+#examHubOverlay textarea { resize: vertical; }
+
+.ah-btn { padding: 9px 12px; border-radius: 20px; font-weight: 700; font-size: 12px; display: inline-flex; align-items: center; gap: 4px; justify-content: center; }
+.ah-btn-orange { background: #c25400; color: #fff !important; }
+.ah-btn-dark { background: #2b1a08; color: #fff !important; }
+.ah-btn-light { background: #eee; color: #111; }
+.ah-btn-yellow { background: #ffcc00; color: #111 !important; }
+.ah-btn-big { width: 100%; padding: 12px; font-size: 13px; margin-top: 10px; }
+.ah-post-btns { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.ah-hint { font-size: 10px; color: #888; }
+.ah-post-actions { display: flex; gap: 14px; margin-top: 10px; border-top: 1px solid #f0e0c0; padding-top: 8px; }
+.ah-post-actions button { font-size: 11px; font-weight: 700; color: #666; display: flex; gap: 4px; align-items: center; }
+.ah-post-actions button.liked { color: #c25400; }
+
+.ah-ai-question-block { border: 1px solid #ffe0b0; border-radius: 14px; margin-top: 8px; background: #fffdf8; overflow: hidden; }
+.ah-ai-question-head { padding: 10px 12px; font-weight: 700; font-size: 13px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; background: #fff7e8; gap: 8px; }
+.ah-ai-question-body { padding: 12px; font-size: 13px; line-height: 1.6; border-top: 1px solid #ffe0b0; display: none; }
+.ah-ai-question-block.open .ah-ai-question-body { display: block; }
+.ah-latex { font-family: "Times New Roman", Georgia, serif; font-size: 14px; line-height: 1.7; }
+
+/* Tabs */
+.ah-tabs { display: flex; gap: 6px; margin: 12px 14px; padding: 4px; background: #fff; border: 1px solid #ffe8c2; border-radius: 30px; width: fit-content; }
+.ah-tabs button { padding: 7px 14px; border-radius: 20px; font-weight: 700; font-size: 12px; background: transparent; }
+.ah-tabs button.active { background: #c25400; color: #fff; }
+
+/* Institutional Exam Paper Replica */
+.ah-exam-paper {
+  background: #fff !important;
+  color: #000 !important;
+  padding: 24px 18px;
+  margin: 10px 14px;
+  border-radius: 6px;
+  box-shadow: 0 4px 20px rgba(0,0,0,.12);
+  font-family: "Times New Roman", Georgia, serif;
+  line-height: 1.5;
+  font-size: 14px;
+  position: relative;
+  overflow-x: hidden;
+}
+.ah-paper-header { text-align: center; border-bottom: 2px solid #000; padding-bottom: 12px; margin-bottom: 14px; }
+.ah-paper-header img { width: 58px; height: 58px; object-fit: contain; margin-bottom: 4px; }
+.ah-paper-header h2 { font-size: 16px; font-weight: 900; letter-spacing: .5px; color: #000; }
+.ah-paper-header p { font-size: 10px; margin: 2px 0; color: #222; }
+.ah-paper-meta { text-align: center; font-size: 12px; font-weight: 700; margin: 10px 0; text-transform: uppercase; color: #000; }
+.ah-paper-instructions { font-size: 11px; font-weight: 700; border-top: 1px solid #000; border-bottom: 1px solid #000; padding: 6px 0; margin: 10px 0; color: #000; }
+.ah-paper-q { margin: 16px 0; padding-top: 8px; border-top: 1px dashed #ccc; }
+.ah-paper-q h4 { font-size: 13px; font-weight: 700; margin-bottom: 8px; text-transform: uppercase; color: #000; }
+.ah-paper-sub { display: flex; justify-content: space-between; gap: 10px; margin: 8px 0 8px 8px; font-size: 13px; color: #000; }
+.ah-paper-sub .ah-marks { white-space: nowrap; font-weight: 700; color: #000; }
+.ah-q-answer-zone { margin-top: 8px; border-top: 1px solid #eee; padding-top: 8px; }
+#examHubOverlay .ah-exam-paper textarea { font-family: inherit; font-size: 13px; min-height: 70px; background: #fafafa; border: 1px solid #ddd; color: #000; }
+.ah-cam-box { display: flex; align-items: center; gap: 8px; margin-top: 6px; background: #f0f7ff; border: 1px dashed #007bff; border-radius: 8px; padding: 8px; font-size: 11px; color: #007bff; font-weight: 700; cursor: pointer; }
+.ah-cam-box svg { width: 16px; height: 16px; fill: #007bff; flex-shrink: 0; }
+.ah-cam-preview { margin-top: 6px; display: flex; gap: 6px; flex-wrap: wrap; }
+.ah-cam-preview img { width: 56px; height: 56px; object-fit: cover; border-radius: 6px; border: 1px solid #ccc; }
+.ah-paper-footer { margin-top: 20px; border-top: 1px solid #000; padding-top: 8px; font-size: 9px; text-align: center; color: #333; display: flex; justify-content: space-between; align-items: center; }
+.ah-paper-footer img { width: 22px; height: 22px; }
+.ah-page-break { height: 10px; background: #e9e2d5; margin: 14px -18px; border-top: 1px solid #ccc; border-bottom: 1px solid #ccc; }
+
+/* Forms */
+#examHubOverlay label { display: block; font-size: 11px; font-weight: 700; margin: 10px 0 2px; }
+.ah-seg { display: flex; gap: 6px; margin-top: 4px; }
+.ah-seg button { flex: 1; padding: 9px; border: 1px solid #ffe0b0; background: #fff; border-radius: 10px; font-weight: 700; font-size: 11px; }
+.ah-seg button.sel { background: #2b1a08 !important; color: #fff !important; border-color: #2b1a08 !important; }
+.ah-row2 { display: flex; gap: 8px; }
+.ah-row2 > * { flex: 1; min-width: 0; }
+
+/* Chat & AI Study */
+.ah-chat-wrap { display: flex; flex-direction: column; height: calc(100dvh - 180px); min-height: 360px; background: #fff; margin: 8px 14px; border-radius: 18px; border: 1px solid #ffe8c2; overflow: hidden; }
+.ah-online-bar { display: flex; gap: 6px; padding: 8px 10px; border-bottom: 1px solid #f0e0c0; overflow-x: auto; background: #fdf6e9; scrollbar-width: none; }
+.ah-user-pill { display: flex; align-items: center; gap: 4px; padding: 4px 8px; border-radius: 20px; background: #fff; border: 1px solid #eee; font-size: 11px; white-space: nowrap; }
+.ah-user-pill img { width: 18px; height: 18px; border-radius: 50%; object-fit: cover; }
+.ah-dot { width: 6px; height: 6px; border-radius: 50%; background: #00a651; display: inline-block; }
+.ah-chat-body { flex: 1; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+.ah-bubble { max-width: 82%; padding: 8px 11px; border-radius: 14px; font-size: 13px; line-height: 1.45; word-wrap: break-word; }
+.ah-bubble.in { align-self: flex-start; background: #f2ede3; color: #111; border-bottom-left-radius: 4px; }
+.ah-bubble.out { align-self: flex-end; background: #2d4433; color: #fff; border-bottom-right-radius: 4px; }
+.ah-bubble .ah-meta { font-size: 9px; opacity: .7; margin-top: 4px; display: flex; gap: 8px; }
+.ah-chat-input { display: flex; gap: 6px; padding: 8px; border-top: 1px solid #f0e0c0; background: #fff; align-items: center; }
+#examHubOverlay .ah-chat-input input { margin: 0; border-radius: 20px; }
+.ah-send-btn { width: 38px; height: 38px; border-radius: 50%; background: #c25400 !important; color: #fff; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.ah-ai-top-bar { display: flex; gap: 6px; padding: 8px 14px; overflow-x: auto; align-items: center; scrollbar-width: none; }
+.ah-ai-pill { padding: 6px 12px; border-radius: 20px; background: #fff; border: 1px solid #ffe0b0; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.ah-ai-pill.active { background: #2b1a08 !important; color: #fff !important; }
+.ah-ai-chat-box { background: #fff; margin: 0 14px; border-radius: 18px; border: 1px solid #ffe8c2; height: calc(100dvh - 230px); min-height: 360px; display: flex; flex-direction: column; overflow: hidden; }
+.ah-ai-menu-drawer { position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 120; display: none; }
+.ah-ai-menu-drawer.open { display: block; }
+.ah-ai-menu-panel { width: 260px; height: 100%; background: #fdf6e9; padding: 18px; display: flex; flex-direction: column; gap: 8px; }
+.ah-ai-menu-panel button { text-align: left; padding: 10px 12px; border-radius: 12px; font-size: 13px; font-weight: 700; }
+.ah-ai-menu-panel button.active { background: #fff0c2; border: 1px solid #c25400; color: #2b1a08; }
+
+/* Packs */
+.ah-cat-chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
+.ah-cat-chip { padding: 5px 10px; border-radius: 20px; background: #fff7e8; border: 1px solid #ffe0b0; font-size: 11px; font-weight: 700; }
+.ah-cat-chip.sel { background: #c25400 !important; color: #fff !important; border-color: #c25400 !important; }
+.ah-pack-tags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.ah-pack-tag { background: #fff7e8; border: 1px solid #ffe0b0; padding: 4px 8px; border-radius: 12px; font-size: 11px; cursor: pointer; }
+
+/* Settings & Lists */
+.ah-profile-avatar { width: 72px; height: 72px; border-radius: 50%; object-fit: cover; margin: 0 auto 8px; display: block; border: 2px solid #c25400; }
+.ah-setting-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid #f0e0c0; }
+.ah-hist-item, .ah-unit-row { background: #fffdf8; border: 1px solid #ffe0b0; padding: 10px; border-radius: 10px; margin-top: 6px; font-size: 12px; }
+.ah-unit-row { display: flex; justify-content: space-between; align-items: center; }
+
+/* Pager */
+.ah-pager { display: flex; gap: 10px; overflow-x: auto; padding: 4px 14px; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.ah-pager-card { min-width: 82%; max-width: 340px; scroll-snap-align: center; background: #fff; border: 1px solid #ffe0b0; border-radius: 14px; padding: 12px; font-family: "Times New Roman", Georgia, serif; flex-shrink: 0; }
+
+/* Bottom Nav */
+.ah-bottom {
+  position: fixed;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: calc(100% - 24px);
+  max-width: 752px;
+  background: rgba(255,255,255,.96);
+  backdrop-filter: blur(10px);
+  border-radius: 24px;
+  display: flex;
+  justify-content: space-around;
+  padding: 7px 4px;
+  box-shadow: 0 8px 30px rgba(0,0,0,.14);
+  z-index: 95;
+}
+.ah-nav-item { font-size: 10px; color: #777; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 5px 8px; border-radius: 16px; }
+.ah-nav-item svg { width: 20px; height: 20px; fill: #777; }
+.ah-nav-item.active { color: #c25400; font-weight: 700; background: #fff0c2; }
+.ah-nav-item.active svg { fill: #c25400; }
+
+/* Modal, Toast, Scanner */
+.ah-modal { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: none; align-items: flex-end; justify-content: center; z-index: 130; }
+.ah-modal.open { display: flex; }
+.ah-modal-box { background: #fff; width: 100%; max-width: 600px; border-radius: 20px 20px 0 0; padding: 16px; max-height: 85dvh; overflow: auto; }
+.ah-toast { position: fixed; bottom: 88px; left: 50%; transform: translateX(-50%); background: #2b1a08; color: #fff; padding: 9px 16px; border-radius: 20px; font-size: 12px; z-index: 140; opacity: 0; transition: opacity .25s; pointer-events: none; max-width: 90vw; text-align: center; }
+.ah-toast.show { opacity: 1; }
+.ah-cert-canvas { width: 100%; max-width: 460px; border: 1px solid #ccc; margin: 8px auto; display: block; border-radius: 6px; }
+.ah-scan-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.92); z-index: 145; display: none; flex-direction: column; align-items: center; justify-content: center; color: #fff; padding: 20px; text-align: center; }
+.ah-scan-overlay.open { display: flex; }
+.ah-scan-overlay video { width: 85%; max-width: 320px; border-radius: 14px; margin: 12px 0; background: #111; }
 
 </style>
 </head>
@@ -3718,42 +3850,414 @@ Engineering & LaTeX standards:
 
 </script>
 <script>
-/* Native Astral Exam Hub Component for Forge (zero iframe, zero base64) */
+/* Native Astral Exam Hub UI (User's exact design, zero iframe, zero recursion, live Forge + cloud sync) */
 (function () {
   "use strict";
 
   const PROXY = "https://forge-proxy.onrender.com";
-  const LS = {
-    exams: "astral_hub_exams_v1",
-    cards: "astral_hub_cards_v1",
-    gpa: "astral_hub_gpa_v1",
-  };
-
-  const readLS = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
-  const writeLS = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
-  const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-
-  let mounted = false;
-  let activeTab = "papers";
-  let fcIndex = 0;
-  let fcFlipped = false;
-  let timerSec = 25 * 60;
-  let timerHandle = null;
-
-  const DEFAULT_CARDS = [
-    { id: "c1", q: "State the Fundamental Theorem of Calculus (Part 1).", a: "If $f$ is continuous on $[a,b]$ and $F(x)=\\int_a^x f(t)\\,dt$, then $F'(x)=f(x)$." },
-    { id: "c2", q: "What is the time complexity of Binary Search?", a: "$O(\\log n)$ worst and average case on a sorted array." },
+  const RTDB = "https://astral-technologies-default-rtdb.firebaseio.com";
+  const CLOUD_URL = "https://api.cloudinary.com/v1_1/iiu9xncx/auto/upload";
+  const CLOUD_PRESET = "novi_uploads";
+  const LS_KEY = "astral_v2";
+  const DEFAULT_AVATAR = "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200";
+  const UNI_LOGO = "https://cdn-icons-png.flaticon.com/512/3135/3135810.png";
+  const BG_THEMES = [
+    "https://cdn.pixabay.com/photo/2018/05/28/23/39/star-3436086_1280.jpg",
+    "https://cdn.pixabay.com/photo/2016/11/29/05/45/astronomy-1867616_1280.jpg",
+    "https://cdn.pixabay.com/photo/2017/08/30/01/05/milky-way-2695569_1280.jpg"
+  ];
+  const CATEGORIES = [
+    "Mathematics", "Computer Science", "Engineering", "Business & Economics",
+    "Law", "Medicine & Health", "Education", "Humanities & Social Sciences",
+    "Natural Sciences", "Architecture & Built Environment"
   ];
 
+  const DEFAULT_STORE = {
+    papers: 0, totalScore: 0, certs: 0, focus: [], history: [], cards: [],
+    units: [], streak: 0, known: 0, name: "Novin Ochieng", uni: "UNIVERSITY OF NAIROBI",
+    avatar: DEFAULT_AVATAR, sound: false, theme: "Light", packs: [], books: [],
+    multiResults: [], completedFeed: [], posts: []
+  };
+
+  let store = loadStore();
+  let mounted = false;
+  let ov = null;
+  let activePage = "home";
+  let sem = "1";
+  let examType = "CAT";
+  let examQuestions = [];
+  let examTimeLeft = 900;
+  let examTimer = null;
+  let curSubj = "";
+  let curYear = "First Year";
+  let curUni = store.uni;
+  let curName = store.name;
+  let isMulti = false;
+  let multiCode = "";
+  let activeSubId = null;
+  let examStream = null;
+  let themeIdx = 0;
+  let selCat = "Mathematics";
+  let fIdx = 0;
+  let aiMode = "playground";
+  let chatPoll = null;
+  let lastChatSig = "";
+  let autoQuestions = [
+    {
+      title: "Organic Chemistry: Reaction Mechanisms & Functional Groups",
+      body: "<b>Question:</b> Differentiate between electrophilic addition and nucleophilic substitution using ethene and bromoethane.<br><b>Solution:</b> Ethene undergoes electrophilic addition across the double bond; bromoethane undergoes nucleophilic substitution with OH<sup>-</sup> under reflux."
+    },
+    {
+      title: "Calculus: Improper Integrals & Limits at Infinity",
+      body: "<b>Question:</b> Evaluate $\\int_1^{\\infty} \\frac{1}{x^2}\\,dx$.<br><b>Solution:</b> Replace the upper limit with $b$, integrate to $[-1/x]_1^b = 1 - 1/b$, then take $\\lim_{b\\to\\infty} = 1$."
+    },
+    {
+      title: "Physics: Kinematics & Projectile Motion",
+      body: "<b>Question:</b> Derive the time of flight for a projectile launched at angle $\\theta$.<br><b>Solution:</b> From $y = v_0\\sin\\theta\\,t - \\frac{1}{2}gt^2$, set $y=0$ to get $t = \\frac{2v_0\\sin\\theta}{g}$."
+    }
+  ];
+
+  function loadStore() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(LS_KEY) || "{}");
+      return Object.assign({}, DEFAULT_STORE, parsed && typeof parsed === "object" ? parsed : {});
+    } catch {
+      return Object.assign({}, DEFAULT_STORE);
+    }
+  }
+  function saveStore() {
+    try { localStorage.setItem(LS_KEY, JSON.stringify(store)); } catch {}
+  }
+  function esc(s) {
+    return String(s ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+  function safeUrl(u) {
+    const s = String(u || "").trim();
+    return /^(https?:|data:image\/)/i.test(s) ? s : DEFAULT_AVATAR;
+  }
   function typeset(el) {
     if (window.MathJax?.typesetPromise && el) {
       window.MathJax.typesetPromise([el]).catch(() => {});
     }
   }
+  function toast(msg) {
+    if (!ov) return;
+    const t = ov.querySelector("#ahToast");
+    if (!t) return;
+    t.textContent = String(msg || "");
+    t.classList.add("show");
+    clearTimeout(t._tm);
+    t._tm = setTimeout(() => t.classList.remove("show"), 2600);
+  }
+  function beep(freq) {
+    if (!store.sound) return;
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      const ctx = new Ctx();
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.frequency.value = freq || 660;
+      g.gain.value = 0.04;
+      osc.connect(g);
+      g.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.08);
+    } catch {}
+  }
+
+  async function callForgeAI(prompt, sys) {
+    const res = await fetch(PROXY + "/api/ai", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        message: prompt,
+        system: sys || "You are Astral Tutor inside Astral Exam Hub. Give crisp, clear, well-structured university-level answers with LaTeX math when relevant. Never mention external providers or internal APIs.",
+        mode: "standard",
+        thinking: false
+      })
+    });
+    if (!res.ok) throw new Error("Failed");
+    const ct = res.headers.get("content-type") || "";
+    if (ct.includes("application/json")) {
+      const d = await res.json();
+      return String(d.reply || d.text || d.response || "").trim();
+    }
+    const raw = await res.text();
+    let out = "";
+    for (const line of raw.split("\n")) {
+      if (!line.startsWith("data:")) continue;
+      const chunk = line.slice(5).trim();
+      if (!chunk || chunk === "[DONE]") continue;
+      try {
+        const j = JSON.parse(chunk);
+        if (typeof j.text === "string") out += j.text;
+        else if (typeof j.delta === "string") out += j.delta;
+        else if (typeof j.reply === "string") out += j.reply;
+      } catch {
+        out += chunk;
+      }
+    }
+    return (out || raw).trim();
+  }
+
+  function fmtRich(text) {
+    return esc(text)
+      .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+      .replace(/\n/g, "<br>");
+  }
+
+  function buildMarkup() {
+    return `
+      <!-- TOPBAR -->
+      <div class="ah-topbar">
+        <div class="ah-logo-row">
+          <button class="ah-back-forge" id="ahBackForgeBtn" type="button">← Forge</button>
+          <div class="ah-logo"><img src="${safeUrl(store.avatar)}" id="ahTopLogo" alt="Logo"></div>
+          <h1>Astral Exam <span>Hub</span></h1>
+        </div>
+        <div class="ah-pill-top">
+          <span class="ah-live">Live</span>
+          <button class="ah-icon-btn" id="ahTopAiBtn" type="button" title="AI Study">
+            <svg viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 1 7 7c0 2.4-1.2 4.2-2.6 5.6-.9.9-1.4 1.8-1.4 3.4H9c0-1.6-.5-2.5-1.4-3.4C6.2 13.2 5 11.4 5 9a7 7 0 0 1 7-7z"/></svg>
+          </button>
+          <img class="ah-avatar" id="ahTopAvatar" src="${safeUrl(store.avatar)}" alt="Profile">
+        </div>
+      </div>
+
+      <!-- HOME PAGE -->
+      <div id="ah-page-home" class="ah-page active">
+        <div class="ah-hero">
+          <img class="ah-hero-avatar" id="ahHeroAvatar" src="${safeUrl(store.avatar)}" alt="Avatar">
+          <div style="flex:1;min-width:0">
+            <small>REVISION TIMELINE <span class="ah-badge" id="ahOnlineBadge">Live Room</span></small>
+            <h2 id="ahHeroName">Welcome, ${esc(store.name)}</h2>
+            <p id="ahHeroUni">${esc(store.uni)}</p>
+            <div class="ah-hero-btns">
+              <div class="ah-streak">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#fff" stroke-width="2"><circle cx="12" cy="12" r="10" stroke-opacity=".4"/><path d="M12 6v6l4 2"/></svg>
+                <div><b id="ahStreakLabel">0-Day Streak</b><span id="ahStreakText">0 / 5 Today</span></div>
+              </div>
+              <button class="ah-pill yellow" id="ahOpenFlashBtn" type="button">Flashcards</button>
+              <button class="ah-pill orange" id="ahOpenHallBtn" type="button">Exam Hall</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="ah-grid">
+          <div class="ah-card"><div class="ah-card-top"><small>COMPLETED PAPERS</small></div><h3 id="ahStatPapers">0</h3><a style="color:#c25400" id="ahViewHistLink">View full Q&amp;A →</a></div>
+          <div class="ah-card"><div class="ah-card-top"><small>AVERAGE SCORE</small></div><h3 id="ahStatAvg">—</h3><a class="ah-muted" style="color:#666">Across sat papers</a></div>
+          <div class="ah-card"><div class="ah-card-top"><small>ACTIVE FOCUS AREAS</small></div><h3 style="color:#e67e00" id="ahStatFocus">0</h3><a style="color:#e67e00" id="ahOpenFocusLink">Review topics →</a></div>
+          <div class="ah-card"><div class="ah-card-top"><small>CERTIFICATES</small></div><h3 style="color:#00a651" id="ahStatCerts">0</h3><a style="color:#00a651" id="ahOpenCertsLink">Open all →</a></div>
+        </div>
+
+        <div class="ah-section"><h3>Feed &amp; Completed Papers</h3><p>Completed exams appear here for 2 hours as real pages.</p></div>
+
+        <div class="ah-feed-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+            <b>Study Area Questions</b>
+            <button id="ahNewAutoQBtn" type="button" style="font-size:11px;color:#c25400;font-weight:700">New Question</button>
+          </div>
+          <div id="ahAutoQuestionsList"></div>
+        </div>
+
+        <div class="ah-feed-card">
+          <div class="ah-feed-head">
+            <img id="ahPostAvatar" src="${safeUrl(store.avatar)}" alt="">
+            <div style="flex:1"><b id="ahPostAuthor">${esc(store.name)}</b><small id="ahPostMeta">${esc(store.uni)} • Revision Feed</small></div>
+          </div>
+          <textarea id="ahPostInput" rows="2" placeholder="Ask a question or share an update..."></textarea>
+          <div class="ah-post-btns">
+            <button class="ah-btn ah-btn-orange" id="ahPostBtn" type="button">Post</button>
+            <button class="ah-btn ah-btn-dark" id="ahAskPostBtn" type="button">Ask Question</button>
+          </div>
+        </div>
+
+        <div class="ah-section"><h3>Recent Papers &amp; Marking Schemes</h3></div>
+        <div class="ah-pager" id="ahCompletedPager"></div>
+        <div id="ahFeedList"></div>
+
+        <div class="ah-count-card">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <b>EXAM COUNTDOWN</b>
+            <button id="ahAddUnitBtn" type="button" style="color:#c25400;font-weight:700;font-size:12px">+ Add Unit</button>
+          </div>
+          <div id="ahUnitList"></div>
+        </div>
+
+        <div class="ah-section"><h3>Academic</h3></div>
+        <div class="ah-card" style="margin:0 14px">
+          <button class="ah-btn ah-btn-light ah-btn-big" id="ahOpenResultsBtn" type="button">View Multi-User Results</button>
+        </div>
+      </div>
+
+      <!-- HALL PAGE -->
+      <div id="ah-page-hall" class="ah-page">
+        <div class="ah-hero"><div><small>EXAMINATION CENTRE <span class="ah-badge">Live</span></small><h2 style="font-size:24px">Exam Hall</h2><p style="font-size:11px">Generated papers in real institutional format with camera answer capture.</p></div></div>
+        <div class="ah-tabs">
+          <button id="ahTabStart" class="active" type="button">Start Exam</button>
+          <button id="ahTabHist" type="button">History &amp; Results</button>
+        </div>
+        <div id="ahViewStart">
+          <div class="ah-card" style="margin:10px 14px"><span class="ah-tag ah-tag-brown">STANDARD</span><h3 style="font-size:16px;margin:8px 0 4px">Personal Exam / CAT</h3><p style="font-size:12px;opacity:.78">Solo timed paper in real institutional layout.</p><button class="ah-btn ah-btn-orange ah-btn-big" id="ahStartPersonalBtn" type="button">Start Personal</button></div>
+          <div class="ah-card" style="margin:10px 14px"><span class="ah-tag ah-tag-green">SYNCHRONIZED</span><h3 style="font-size:16px;margin:8px 0 4px">Multi-User Exam</h3><p style="font-size:12px;opacity:.78">Sit together with classmates using a shared session code.</p><button class="ah-btn ah-btn-dark ah-btn-big" id="ahOpenLobbyBtn" type="button">Open Group Lobby</button></div>
+          <div class="ah-card" style="margin:10px 14px;border:2px solid #ffcc00"><span class="ah-tag ah-tag-yellow">ELITE • KSH 20</span><h3 style="font-size:16px;margin:8px 0 4px">ELITE Exam</h3><p style="font-size:12px;opacity:.78">Conceptual synthesis and applied mastery mode.</p><div class="ah-row2"><button class="ah-btn ah-btn-yellow ah-btn-big" id="ahElitePersBtn" type="button">Personal</button><button class="ah-btn ah-btn-dark ah-btn-big" id="ahEliteMultiBtn" type="button">Multi-User</button></div></div>
+        </div>
+        <div id="ahViewHistory" class="ah-hidden"><div class="ah-card" style="margin:10px 14px"><h3>History &amp; Results</h3><div id="ahHistoryList"></div></div></div>
+
+        <div id="ahFormPersonal" class="ah-hidden"><div class="ah-form-card">
+          <small>PAPER REQUEST</small><h2>Request Online Paper</h2>
+          <label>University Name</label><input id="ahUni" value="${esc(store.uni)}">
+          <label>Full Name</label><input id="ahFullname" value="${esc(store.name)}">
+          <label>Subject / Topic</label><input id="ahSubject" placeholder="e.g. AAD 2204: CHEMISTRY">
+          <label>Year of Study</label><input id="ahYear" placeholder="e.g. First Year" value="First Year">
+          <label>Semester</label><div class="ah-seg"><button id="ahSem1" class="sel" type="button">Semester 1</button><button id="ahSem2" type="button">Semester 2</button></div>
+          <label>Assessment Type</label><div class="ah-seg"><button id="ahTypeCAT" class="sel" type="button">CAT (30 Marks)</button><button id="ahTypeFinal" type="button">Final Exam (70)</button></div>
+          <button class="ah-btn ah-btn-orange ah-btn-big" id="ahGenExamBtn" type="button">Generate &amp; Start Exam</button>
+          <button class="ah-btn ah-btn-light ah-btn-big" id="ahBackStart1" type="button">Back</button>
+        </div></div>
+
+        <div id="ahFormLobby" class="ah-hidden"><div class="ah-form-card">
+          <small>MULTI-USER EXAMS</small><h2>Group Lobby</h2>
+          <label>Host Multi-User Exam</label><input id="ahHostUni" value="${esc(store.uni)}" readonly>
+          <input id="ahHostSubject" placeholder="Subject / Topic">
+          <div class="ah-row2"><input id="ahHostYear" placeholder="Year" value="First Year"><select id="ahHostType"><option value="CAT">CAT (30 Marks)</option><option value="Final">Final (70 Marks)</option></select></div>
+          <div class="ah-row2"><select id="ahHostSem"><option value="1">Semester 1</option><option value="2">Semester 2</option></select><input id="ahHostMins" value="30" type="number" min="5" max="180"></div>
+          <button class="ah-btn ah-btn-orange ah-btn-big" id="ahHostBtn" type="button">Schedule &amp; Publish</button>
+          <label style="margin-top:16px">Join Existing Session</label>
+          <input id="ahJoinCode" placeholder="SESSION CODE (E.G. AX-1234)" style="text-transform:uppercase">
+          <button class="ah-btn ah-btn-dark ah-btn-big" id="ahJoinBtn" type="button">Enter Lobby</button>
+          <button class="ah-btn ah-btn-light ah-btn-big" id="ahBackStart2" type="button">Back</button>
+        </div></div>
+
+        <div id="ahLiveExam" class="ah-hidden"></div>
+      </div>
+
+      <!-- AI STUDY PAGE -->
+      <div id="ah-page-ai" class="ah-page">
+        <div class="ah-ai-menu-drawer" id="ahAiDrawer">
+          <div class="ah-ai-menu-panel">
+            <b style="font-size:14px;margin-bottom:4px">Study Assistant Menu</b>
+            <button class="active" data-aimode="playground" type="button">Playground</button>
+            <button data-aimode="math" type="button">Math Validator</button>
+            <button data-aimode="gap" type="button">Gap Practice</button>
+            <button data-aimode="files" type="button">Files</button>
+            <button data-aimode="readiness" type="button">Readiness</button>
+          </div>
+        </div>
+        <div class="ah-ai-top-bar">
+          <button class="ah-ai-pill" id="ahAiMenuBtn" type="button">☰</button>
+          <button class="ah-ai-pill active" id="ahPillTutor" type="button">Tutor Chat</button>
+          <button class="ah-ai-pill" id="ahPillMath" type="button">Math Validator</button>
+          <button class="ah-ai-pill" id="ahPillGap" type="button">Gap Practice</button>
+          <select id="ahAiSubject" style="width:auto;margin:0;padding:5px 8px;border-radius:20px;font-size:11px;font-weight:700">
+            <option>General Knowledge</option><option>Mathematics</option><option>Chemistry</option><option>Computer Science</option><option>Physics</option>
+          </select>
+        </div>
+        <div class="ah-ai-chat-box">
+          <div class="ah-chat-body" id="ahAiChatBody">
+            <div class="ah-bubble in">Ask anything, verify equations step-by-step, or practice your weak areas.</div>
+          </div>
+          <div class="ah-chat-input">
+            <input id="ahAiInput" placeholder="Message Astral Study...">
+            <button class="ah-send-btn" id="ahAiSendBtn" type="button"><svg viewBox="0 0 24 24" width="18" height="18" fill="#fff"><path d="M2 21l21-9L2 3v7l15 2-15 2v7z"/></svg></button>
+          </div>
+        </div>
+      </div>
+
+      <!-- USERS CHAT PAGE -->
+      <div id="ah-page-users" class="ah-page">
+        <div class="ah-chat-wrap">
+          <div class="ah-online-bar" id="ahOnlineBar"></div>
+          <div class="ah-chat-body" id="ahUsersChatBody">
+            <div class="ah-bubble in">Loading shared study room…</div>
+          </div>
+          <div class="ah-chat-input">
+            <input id="ahUserMsg" placeholder="Message classmates...">
+            <button class="ah-send-btn" id="ahUserSendBtn" type="button"><svg viewBox="0 0 24 24" width="18" height="18" fill="#fff"><path d="M2 21l21-9L2 3v7l15 2-15 2v7z"/></svg></button>
+          </div>
+        </div>
+      </div>
+
+      <!-- PACKS PAGE -->
+      <div id="ah-page-packs" class="ah-page">
+        <div class="ah-card" style="margin:10px 14px">
+          <small style="font-size:9px;letter-spacing:1px;opacity:.7;font-weight:700">SYLLABUS LIBRARY</small>
+          <h2 style="font-size:18px;margin-top:2px">Study Packs</h2>
+          <p style="font-size:11px;opacity:.75">Generate structured syllabus study packs and outlines for your units.</p>
+          <label>1. CHOOSE A CATEGORY</label>
+          <div class="ah-cat-chips" id="ahCategoryChips"></div>
+          <label>2. TYPE YOUR TOPIC</label>
+          <input id="ahPackTopic" placeholder="Type subject or topic">
+          <input id="ahPackYear" placeholder="Year / Sem" value="Year 1 Sem 1">
+          <button class="ah-btn ah-btn-orange ah-btn-big" id="ahGenPackBtn" type="button">Generate</button>
+        </div>
+        <div class="ah-card" style="margin:10px 14px">
+          <b style="font-size:14px">Upload PDF / Photo Book</b>
+          <p style="font-size:11px;opacity:.75;margin:4px 0">Upload notes or PDFs to your shared study bookshelf.</p>
+          <input type="file" id="ahBookFile" accept="application/pdf,image/*" multiple>
+          <button class="ah-btn ah-btn-orange ah-btn-big" id="ahUploadBookBtn" type="button">Upload Book</button>
+          <div id="ahUploadProgress" style="font-size:11px;color:#c25400;margin-top:6px"></div>
+        </div>
+        <div class="ah-section"><h3>Your Generated Packs</h3></div>
+        <div id="ahPacksList"></div>
+      </div>
+
+      <!-- MORE / SETTINGS PAGE -->
+      <div id="ah-page-more" class="ah-page">
+        <div class="ah-card" style="margin:10px 14px">
+          <b>Profile</b>
+          <img id="ahProfileAvatarPreview" class="ah-profile-avatar" src="${safeUrl(store.avatar)}" alt="Avatar">
+          <div style="margin-bottom:8px"><input type="file" id="ahAvatarUpload" accept="image/*"></div>
+          <label>Full Name</label><input id="ahSetName" value="${esc(store.name)}">
+          <label>University</label><input id="ahSetUni" value="${esc(store.uni)}">
+          <button class="ah-btn ah-btn-orange ah-btn-big" id="ahSaveProfileBtn" type="button">Save</button>
+        </div>
+        <div class="ah-card" style="margin:10px 14px">
+          <div class="ah-setting-row">
+            <div><b style="font-size:14px">Certificates</b><p style="font-size:11px;color:#666">View and download your earned certificates.</p></div>
+            <button class="ah-btn ah-btn-dark" id="ahCertBtn" type="button">All (<span id="ahCertCountBadge">0</span>)</button>
+          </div>
+        </div>
+        <div class="ah-card" style="margin:10px 14px">
+          <div class="ah-setting-row"><div><b style="font-size:14px">Appearance</b></div><select id="ahThemeSelect" style="width:auto;margin:0"><option value="Light">Light</option><option value="Dark">Dark</option></select></div>
+          <div class="ah-setting-row"><div><b style="font-size:14px">Sound Effects</b><p style="font-size:11px;color:#666">Clicks, chimes, completion tones.</p></div><input type="checkbox" id="ahSoundToggle" style="width:auto"></div>
+          <label style="margin-top:8px">Background Theme</label>
+          <button class="ah-btn ah-btn-light ah-btn-big" id="ahBgBtn" type="button">Change Dynamic Background</button>
+        </div>
+      </div>
+
+      <!-- BOTTOM NAV -->
+      <div class="ah-bottom">
+        <button class="ah-nav-item active" data-ahnav="home" type="button"><svg viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>Home</button>
+        <button class="ah-nav-item" data-ahnav="hall" type="button"><svg viewBox="0 0 24 24"><path d="M12 3L1 9l11 6 9-5V18h2V9L12 3z"/></svg>Hall</button>
+        <button class="ah-nav-item" data-ahnav="ai" type="button"><svg viewBox="0 0 24 24"><path d="M12 2l1.8 5.6L19.5 9l-5.7 1.4L12 16l-1.8-5.6L4.5 9l5.7-1.4L12 2z"/></svg>AI Study</button>
+        <button class="ah-nav-item" data-ahnav="users" type="button"><svg viewBox="0 0 24 24"><path d="M16 11a4 4 0 1 0-4-4 4 4 0 0 0 4 4zM8 11a4 4 0 1 0-4-4 4 4 0 0 0 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4zm8 0c-.29 0-.62.02-.97.05C16.52 13.4 19 14.63 19 17v2h5v-2c0-2.66-5.33-4-8-4z"/></svg>Users</button>
+        <button class="ah-nav-item" data-ahnav="packs" type="button"><svg viewBox="0 0 24 24"><path d="M18 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2zM6 4h5v8l-2.5-1.5L6 12V4z"/></svg>Packs</button>
+        <button class="ah-nav-item" data-ahnav="more" type="button"><svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84a.484.484 0 0 0-.48.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.488.488 0 0 0-.59.22L2.74 8.87a.49.49 0 0 0 .12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.14.24.42.34.66.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.24.1.52 0 .66-.22l1.92-3.32c.14-.24.1-.52-.12-.61l-2.01-1.58z"/></svg>More</button>
+      </div>
+
+      <!-- MODAL, TOAST, CAMERA -->
+      <div class="ah-modal" id="ahModal"><div class="ah-modal-box"><div style="display:flex;justify-content:space-between;align-items:center"><h3 id="ahMTitle">Modal</h3><button id="ahModalClose" type="button" class="ah-btn ah-btn-light" style="padding:5px 11px">Close</button></div><div id="ahMBody" style="margin-top:10px"></div></div></div>
+      <div class="ah-toast" id="ahToast"></div>
+      <div class="ah-scan-overlay" id="ahCameraModal">
+        <h3>Capture Written Answer</h3>
+        <video id="ahExamVideo" autoplay playsinline></video>
+        <div style="display:flex;gap:8px">
+          <button class="ah-btn ah-btn-orange" id="ahCaptureBtn" type="button">Capture</button>
+          <button class="ah-btn ah-btn-light" id="ahCloseCamBtn" type="button">Close</button>
+        </div>
+      </div>
+    `;
+  }
 
   function ensureOverlay() {
-    let ov = document.getElementById("examHubOverlay");
+    ov = document.getElementById("examHubOverlay");
     if (!ov) {
       ov = document.createElement("div");
       ov.id = "examHubOverlay";
@@ -3762,384 +4266,901 @@ Engineering & LaTeX standards:
     }
     if (mounted) return ov;
     mounted = true;
-
-    ov.innerHTML = `
-      <div class="ah-head">
-        <div class="ah-brand">
-          <span>Astral Exam Hub</span>
-          <span class="ah-pill">Forge</span>
-        </div>
-        <button class="ah-back" id="ahCloseBtn" type="button">Back to Forge</button>
-      </div>
-      <div class="ah-tabs" id="ahTabs">
-        <button class="ah-tab active" data-ahtab="papers">Papers</button>
-        <button class="ah-tab" data-ahtab="tutor">Tutor</button>
-        <button class="ah-tab" data-ahtab="countdown">Countdown</button>
-        <button class="ah-tab" data-ahtab="cards">Flashcards</button>
-        <button class="ah-tab" data-ahtab="gpa">GPA</button>
-        <button class="ah-tab" data-ahtab="focus">Focus</button>
-      </div>
-      <div class="ah-body">
-        <!-- PAPERS -->
-        <section class="ah-panel active" data-ahpanel="papers">
-          <div class="ah-card">
-            <div class="ah-row">
-              <select class="ah-select" id="ahPaperSrc" style="max-width:170px">
-                <option value="chuka">Chuka DSpace</option>
-                <option value="karu">Karatina OAI</option>
-                <option value="strath">Strathmore PDFs</option>
-              </select>
-              <input class="ah-input" id="ahPaperQ" placeholder="Search unit or topic (e.g. calculus, algorithms)..." value="calculus" />
-              <button class="ah-btn primary" id="ahPaperBtn" type="button">Search</button>
-            </div>
-          </div>
-          <div class="ah-list" id="ahPaperResults">
-            <div class="ah-muted">Tap <strong>Search</strong> to load live university past papers and repository records.</div>
-          </div>
-        </section>
-
-        <!-- TUTOR -->
-        <section class="ah-panel" data-ahpanel="tutor">
-          <div class="ah-card">
-            <textarea class="ah-textarea" id="ahTutorIn" placeholder="Ask any exam question or paste a past-paper problem (supports LaTeX)..."></textarea>
-            <div class="ah-row" style="margin-top:8px;justify-content:flex-end">
-              <button class="ah-btn" id="ahTutorClear" type="button">Clear</button>
-              <button class="ah-btn primary" id="ahTutorBtn" type="button">Solve Step by Step</button>
-            </div>
-          </div>
-          <div class="ah-card" id="ahTutorOut">
-            <div class="ah-muted">Solutions render cleanly with step-by-step math formatting.</div>
-          </div>
-        </section>
-
-        <!-- COUNTDOWN -->
-        <section class="ah-panel" data-ahpanel="countdown">
-          <div class="ah-card">
-            <div class="ah-row">
-              <input class="ah-input" id="ahExCode" placeholder="Unit code (e.g. SMA 2101)" />
-              <input class="ah-input" id="ahExDate" type="datetime-local" />
-              <button class="ah-btn primary" id="ahExAdd" type="button">Add Exam</button>
-            </div>
-          </div>
-          <div class="ah-list" id="ahExList"></div>
-        </section>
-
-        <!-- FLASHCARDS -->
-        <section class="ah-panel" data-ahpanel="cards">
-          <div class="ah-flashcard" id="ahFcBox">
-            <div class="ah-fc-label" id="ahFcLbl">Question</div>
-            <div class="ah-fc-text" id="ahFcTxt">Tap to flip</div>
-          </div>
-          <div class="ah-row" style="justify-content:space-between">
-            <button class="ah-btn" id="ahFcPrev" type="button">Previous</button>
-            <span class="ah-muted" id="ahFcCount">0 / 0</span>
-            <button class="ah-btn" id="ahFcNext" type="button">Next</button>
-          </div>
-          <div class="ah-card">
-            <div class="ah-row">
-              <input class="ah-input" id="ahFcQ" placeholder="New question..." />
-              <input class="ah-input" id="ahFcA" placeholder="Answer..." />
-              <button class="ah-btn primary" id="ahFcAdd" type="button">Add</button>
-              <button class="ah-btn danger" id="ahFcDel" type="button">Delete</button>
-            </div>
-          </div>
-        </section>
-
-        <!-- GPA -->
-        <section class="ah-panel" data-ahpanel="gpa">
-          <div class="ah-card" style="display:flex;align-items:center;justify-content:space-between">
-            <div>
-              <div class="ah-muted">Weighted GPA (4.0 scale)</div>
-              <div class="ah-gpa-big" id="ahGpaVal">0.00</div>
-            </div>
-            <span class="ah-muted" id="ahGpaCredits">0 credits</span>
-          </div>
-          <div class="ah-card">
-            <div class="ah-row">
-              <input class="ah-input" id="ahGpaName" placeholder="Course name" />
-              <input class="ah-input" id="ahGpaCred" type="number" min="1" max="12" value="3" style="max-width:90px" />
-              <select class="ah-select" id="ahGpaGrade" style="max-width:100px">
-                <option value="4.0">A (4.0)</option>
-                <option value="3.7">A- (3.7)</option>
-                <option value="3.3">B+ (3.3)</option>
-                <option value="3.0">B (3.0)</option>
-                <option value="2.7">B- (2.7)</option>
-                <option value="2.3">C+ (2.3)</option>
-                <option value="2.0">C (2.0)</option>
-                <option value="1.0">D (1.0)</option>
-                <option value="0.0">E/F (0.0)</option>
-              </select>
-              <button class="ah-btn primary" id="ahGpaAdd" type="button">Add</button>
-            </div>
-          </div>
-          <div class="ah-list" id="ahGpaList"></div>
-        </section>
-
-        <!-- FOCUS -->
-        <section class="ah-panel" data-ahpanel="focus">
-          <div class="ah-card" style="text-align:center">
-            <div class="ah-muted" id="ahTimerMode">Focus Session</div>
-            <div class="ah-timer-display" id="ahTimerDisp">25:00</div>
-            <div class="ah-row" style="justify-content:center">
-              <button class="ah-btn primary" id="ahTimerStart" type="button">Start</button>
-              <button class="ah-btn" id="ahTimerPause" type="button">Pause</button>
-              <button class="ah-btn" id="ahTimerReset" type="button">25m</button>
-              <button class="ah-btn" id="ahTimerBreak" type="button">5m Break</button>
-            </div>
-          </div>
-        </section>
-      </div>
-    `;
-
-    bindEvents(ov);
-    renderExams();
-    renderFlashcards();
-    renderGpa();
-    updateTimer();
+    ov.innerHTML = buildMarkup();
+    applyTheme(store.theme);
+    ov.querySelector("#ahThemeSelect").value = store.theme || "Light";
+    ov.querySelector("#ahSoundToggle").checked = !!store.sound;
+    bindEvents();
+    renderAll();
+    renderAutoQuestions();
+    renderCategories();
+    renderOnlineBar();
     return ov;
   }
 
-  function switchTab(tab) {
-    activeTab = tab || "papers";
-    document.querySelectorAll("[data-ahtab]").forEach((b) => b.classList.toggle("active", b.dataset.ahtab === activeTab));
-    document.querySelectorAll("[data-ahpanel]").forEach((p) => p.classList.toggle("active", p.dataset.ahpanel === activeTab));
-  }
-
-  async function searchPapers() {
-    const src = document.getElementById("ahPaperSrc").value;
-    const q = document.getElementById("ahPaperQ").value.trim() || "calculus";
-    const box = document.getElementById("ahPaperResults");
-    const btn = document.getElementById("ahPaperBtn");
-    btn.disabled = true;
-    box.innerHTML = `<div class="ah-muted">Searching repository...</div>`;
-    try {
-      if (src === "chuka") {
-        const r = await fetch(`${PROXY}/api/papers/chuka?q=${encodeURIComponent(q)}`);
-        const j = await r.json();
-        const items = j?._embedded?.searchResult?._embedded?.objects || [];
-        if (!items.length) {
-          box.innerHTML = `<div class="ah-muted">No matching items found. Try another keyword.</div>`;
-        } else {
-          box.innerHTML = items.map((o) => {
-            const d = o?._embedded?.indexableObject || {};
-            const title = d.name || d.metadata?.["dc.title"]?.[0]?.value || "Untitled record";
-            const handle = d.handle ? `https://repository.chuka.ac.ke/handle/${d.handle}` : "";
-            return `<div class="ah-item"><div><div class="ah-item-title">${esc(title)}</div><div class="ah-item-sub">Chuka University Repository</div></div>${handle ? `<a class="ah-link" href="${esc(handle)}" target="_blank" rel="noopener">Open</a>` : ""}</div>`;
-          }).join("");
-        }
-      } else if (src === "karu") {
-        const r = await fetch(`${PROXY}/api/papers/oai`);
-        const xml = await r.text();
-        const doc = new DOMParser().parseFromString(xml, "text/xml");
-        const recs = Array.from(doc.getElementsByTagName("record")).slice(0, 12);
-        const filtered = recs.filter((rec) => rec.textContent.toLowerCase().includes(q.toLowerCase()));
-        const show = filtered.length ? filtered : recs.slice(0, 8);
-        box.innerHTML = show.map((rec) => {
-          const t = rec.getElementsByTagNameNS("*", "title")[0]?.textContent || "Repository Record";
-          const id = rec.getElementsByTagNameNS("*", "identifier")[0]?.textContent || "";
-          const url = /^https?:\/\//i.test(id) ? id : "";
-          return `<div class="ah-item"><div><div class="ah-item-title">${esc(t)}</div><div class="ah-item-sub">Karatina OAI-PMH</div></div>${url ? `<a class="ah-link" href="${esc(url)}" target="_blank" rel="noopener">Open</a>` : ""}</div>`;
-        }).join("") || `<div class="ah-muted">No records returned.</div>`;
-      } else {
-        const r = await fetch(`${PROXY}/api/papers/strathmore`);
-        const j = await r.json();
-        const pdfs = j.pdfs || [];
-        box.innerHTML = pdfs.length
-          ? pdfs.map((u) => `<div class="ah-item"><div class="ah-item-title">${esc(u.split("/").pop() || "PDF")}</div><a class="ah-link" href="${esc(u)}" target="_blank" rel="noopener">PDF</a></div>`).join("")
-          : `<div class="ah-muted">No direct PDF links detected on the landing page.</div>`;
-      }
-    } catch (e) {
-      box.innerHTML = `<div class="ah-muted" style="color:#fca5a5">Could not load papers right now (${esc(e.message)}).</div>`;
-    } finally {
-      btn.disabled = false;
+  function applyTheme(t) {
+    store.theme = t === "Dark" ? "Dark" : "Light";
+    if (!ov) return;
+    ov.classList.toggle("ah-dark", store.theme === "Dark");
+    if (store.theme === "Dark") {
+      ov.style.backgroundImage = "";
     }
   }
 
-  async function askTutor() {
-    const q = document.getElementById("ahTutorIn").value.trim();
-    if (!q) return;
-    const out = document.getElementById("ahTutorOut");
-    const btn = document.getElementById("ahTutorBtn");
-    btn.disabled = true;
-    out.innerHTML = `<div class="ah-muted">Solving step by step...</div>`;
+  function go(p) {
+    activePage = p;
+    ov.querySelectorAll(".ah-page").forEach((el) => el.classList.toggle("active", el.id === "ah-page-" + p));
+    ov.querySelectorAll(".ah-nav-item").forEach((btn) => btn.classList.toggle("active", btn.dataset.ahnav === p));
+    ov.scrollTop = 0;
+    if (p === "users") startChatSync();
+    else stopChatSync();
+    beep(520);
+  }
+
+  function renderAll() {
+    ov.querySelector("#ahStatPapers").textContent = store.papers;
+    ov.querySelector("#ahStatAvg").textContent = store.papers === 0 ? "—" : Math.round(store.totalScore / store.papers) + "%";
+    ov.querySelector("#ahStatFocus").textContent = store.focus.length;
+    ov.querySelector("#ahStatCerts").textContent = store.certs;
+    ov.querySelector("#ahCertCountBadge").textContent = store.certs;
+    ov.querySelector("#ahStreakText").textContent = store.known + " / 5 Today";
+    ov.querySelector("#ahStreakLabel").textContent = (store.streak > 0 ? store.streak : 0) + "-Day Streak";
+    ov.querySelector("#ahHeroName").textContent = "Welcome, " + store.name;
+    ov.querySelector("#ahHeroUni").textContent = store.uni;
+    ov.querySelector("#ahPostAuthor").textContent = store.name;
+    ov.querySelector("#ahPostMeta").textContent = store.uni + " • Revision Feed";
+    const av = safeUrl(store.avatar);
+    ["#ahHeroAvatar", "#ahTopAvatar", "#ahTopLogo", "#ahProfileAvatarPreview", "#ahPostAvatar"].forEach((id) => {
+      const el = ov.querySelector(id);
+      if (el) el.src = av;
+    });
+    renderHistory();
+    renderUnits();
+    renderCompletedPager();
+    renderPacks();
+    renderPosts();
+  }
+
+  function renderCompletedPager() {
+    const now = Date.now();
+    const before = store.completedFeed.length;
+    store.completedFeed = store.completedFeed.filter((x) => now - x.ts < 2 * 60 * 60 * 1000);
+    if (store.completedFeed.length !== before) saveStore();
+    const pager = ov.querySelector("#ahCompletedPager");
+    if (!store.completedFeed.length) {
+      pager.innerHTML = `<div class="ah-pager-card" style="color:#888;font-size:12px;text-align:center">Completed exams appear here for 2 hours as real pages.</div>`;
+      return;
+    }
+    pager.innerHTML = store.completedFeed.map((p) => `
+      <div class="ah-pager-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+          <b style="font-size:13px">${esc(p.title)}</b>
+          <span class="ah-tag ah-tag-orange">2h</span>
+        </div>
+        <p style="font-size:11px;color:#666;margin:4px 0">By ${esc(p.author)} • ${esc(new Date(p.ts).toLocaleTimeString())}</p>
+        <div style="font-size:12px;border-top:1px solid #eee;padding-top:6px;white-space:pre-line">${esc(p.snippet)}</div>
+        <button class="ah-btn ah-btn-light" data-dlpaper="${esc(p.id)}" type="button" style="margin-top:8px;font-size:11px;padding:6px 10px">Download Paper &amp; Scheme</button>
+      </div>
+    `).join("");
+    pager.querySelectorAll("[data-dlpaper]").forEach((btn) => {
+      btn.onclick = () => {
+        const p = store.completedFeed.find((x) => x.id === btn.dataset.dlpaper);
+        if (!p) return;
+        const blob = new Blob([p.fullText], { type: "text/plain" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = p.title.replace(/[^\w\-]+/g, "_") + ".txt";
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+        toast("Downloaded " + p.title);
+      };
+    });
+  }
+
+  function renderAutoQuestions() {
+    const box = ov.querySelector("#ahAutoQuestionsList");
+    box.innerHTML = autoQuestions.map((q) => `
+      <div class="ah-ai-question-block">
+        <div class="ah-ai-question-head"><span>${esc(q.title)}</span><span>▼</span></div>
+        <div class="ah-ai-question-body ah-latex">${q.body}</div>
+      </div>
+    `).join("");
+    box.querySelectorAll(".ah-ai-question-head").forEach((h) => {
+      h.onclick = () => h.parentElement.classList.toggle("open");
+    });
+    typeset(box);
+  }
+
+  function renderPosts() {
+    const el = ov.querySelector("#ahFeedList");
+    el.innerHTML = (store.posts || []).map((p, idx) => `
+      <div class="ah-post-item">
+        <div class="ah-feed-head">
+          <img src="${safeUrl(p.avatar || store.avatar)}" alt="">
+          <div style="flex:1"><b>${esc(p.author)} ${p.isQ ? '<span class="ah-tag ah-tag-blue">QUESTION</span>' : ''}</b><small>${esc(p.time || "Just now")}</small></div>
+        </div>
+        <p style="margin-top:8px;font-size:13px;line-height:1.45">${fmtRich(p.text)}</p>
+        ${p.answer ? `<div style="margin-top:8px;padding:8px 10px;border-radius:10px;background:rgba(194,84,0,.08);font-size:12.5px;line-height:1.5">${fmtRich(p.answer)}</div>` : ""}
+        <div class="ah-post-actions">
+          <button type="button" data-like="${idx}" class="${p.liked ? "liked" : ""}">${p.liked ? "Liked" : "Like"}${p.likes ? " (" + p.likes + ")" : ""}</button>
+          <button type="button" data-solve="${idx}">AI Solve</button>
+        </div>
+      </div>
+    `).join("");
+    el.querySelectorAll("[data-like]").forEach((b) => {
+      b.onclick = () => {
+        const p = store.posts[+b.dataset.like];
+        if (!p) return;
+        p.liked = !p.liked;
+        p.likes = Math.max(0, (p.likes || 0) + (p.liked ? 1 : -1));
+        saveStore();
+        renderPosts();
+      };
+    });
+    el.querySelectorAll("[data-solve]").forEach((b) => {
+      b.onclick = async () => {
+        const p = store.posts[+b.dataset.solve];
+        if (!p) return;
+        toast("Solving question…");
+        try {
+          p.answer = await callForgeAI("Answer this student question concisely with LaTeX if useful:\n" + p.text);
+          saveStore();
+          renderPosts();
+          typeset(el);
+        } catch {
+          toast("Failed, try again.");
+        }
+      };
+    });
+  }
+
+  function renderHistory() {
+    const el = ov.querySelector("#ahHistoryList");
+    if (!store.history.length) {
+      el.innerHTML = `<p style="color:#888;font-size:12px;margin-top:6px">No exams done yet.</p>`;
+      return;
+    }
+    el.innerHTML = store.history.slice().reverse().map((h) => `
+      <div class="ah-hist-item">
+        <b>${esc(h.subj)}</b> — ${esc(h.type)}<br>
+        Score: <b>${esc(h.score)}%</b> • ${esc(h.date || "")}<br>
+        ${h.score >= 80 ? "Certificate Earned" : "Keep practicing"}
+      </div>
+    `).join("");
+  }
+
+  function renderUnits() {
+    const list = ov.querySelector("#ahUnitList");
+    if (!store.units.length) {
+      list.innerHTML = `<p style="text-align:center;color:#999;font-size:12px;padding:12px 0">No units yet.</p>`;
+      return;
+    }
+    list.innerHTML = store.units.map((u, i) => `
+      <div class="ah-unit-row">
+        <div><b>${esc(u.name)}</b></div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <span style="font-weight:700;color:#c25400">${esc(u.days)} DAYS</span>
+          <button type="button" data-delunit="${i}" style="font-size:11px;opacity:.6">✕</button>
+        </div>
+      </div>
+    `).join("");
+    list.querySelectorAll("[data-delunit]").forEach((b) => {
+      b.onclick = () => { store.units.splice(+b.dataset.delunit, 1); saveStore(); renderUnits(); };
+    });
+  }
+
+  function renderCategories() {
+    const el = ov.querySelector("#ahCategoryChips");
+    el.innerHTML = CATEGORIES.map((c) => `<button type="button" class="ah-cat-chip ${c === selCat ? "sel" : ""}" data-cat="${esc(c)}">${esc(c)}</button>`).join("");
+    el.querySelectorAll("[data-cat]").forEach((b) => {
+      b.onclick = () => { selCat = b.dataset.cat; renderCategories(); };
+    });
+  }
+
+  function renderPacks() {
+    const el = ov.querySelector("#ahPacksList");
+    if (!store.packs.length) {
+      el.innerHTML = `<p style="color:#888;font-size:12px;margin:0 14px">No packs generated yet.</p>`;
+      return;
+    }
+    el.innerHTML = store.packs.slice().reverse().map((p) => `
+      <div class="ah-pack-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+          <b style="font-size:14px">${esc(p.name)}</b>
+          <span class="ah-tag ah-tag-blue">Study Pack</span>
+        </div>
+        <p style="font-size:11px;color:#666;margin-top:2px">${esc(p.topic || "")}</p>
+        <div class="ah-pack-tags">${(p.outline || []).map((o) => `<button type="button" class="ah-pack-tag" data-packq="${esc(o)}">${esc(o)}</button>`).join("")}</div>
+      </div>
+    `).join("");
+    el.querySelectorAll("[data-packq]").forEach((b) => {
+      b.onclick = () => {
+        go("ai");
+        ov.querySelector("#ahAiInput").value = "Explain this syllabus topic clearly: " + b.dataset.packq;
+        askAI();
+      };
+    });
+  }
+
+  function renderOnlineBar() {
+    const names = ["Kevo", "Byron", "Talia", "Leila", "Reagan"];
+    ov.querySelector("#ahOnlineBar").innerHTML = names.map((u) =>
+      `<div class="ah-user-pill"><span class="ah-dot"></span>${esc(u)}</div>`
+    ).join("") + `<div class="ah-user-pill"><span class="ah-dot"></span>Shared Room</div>`;
+  }
+
+  // Modal helpers
+  function openModal(title, html) {
+    ov.querySelector("#ahMTitle").textContent = title;
+    ov.querySelector("#ahMBody").innerHTML = html;
+    ov.querySelector("#ahModal").classList.add("open");
+  }
+  function closeModal() {
+    ov.querySelector("#ahModal").classList.remove("open");
+  }
+
+  // Camera cleanup
+  function stopCamera() {
+    if (examStream) {
+      examStream.getTracks().forEach((t) => t.stop());
+      examStream = null;
+    }
+    const vid = ov?.querySelector("#ahExamVideo");
+    if (vid) vid.srcObject = null;
+    ov?.querySelector("#ahCameraModal")?.classList.remove("open");
+  }
+
+  // Exam Hall
+  function switchHallTab(t) {
+    ov.querySelector("#ahTabStart").classList.toggle("active", t === "start");
+    ov.querySelector("#ahTabHist").classList.toggle("active", t === "history");
+    ov.querySelector("#ahViewStart").classList.toggle("ah-hidden", t !== "start");
+    ov.querySelector("#ahViewHistory").classList.toggle("ah-hidden", t !== "history");
+    hideHallForms();
+  }
+  function hideHallForms() {
+    ["#ahFormPersonal", "#ahFormLobby", "#ahLiveExam"].forEach((id) => ov.querySelector(id).classList.add("ah-hidden"));
+  }
+  function showHallForm(which) {
+    hideHallForms();
+    ov.querySelector("#ahViewStart").classList.add("ah-hidden");
+    ov.querySelector("#ahViewHistory").classList.add("ah-hidden");
+    ov.querySelector(which === "personal" ? "#ahFormPersonal" : "#ahFormLobby").classList.remove("ah-hidden");
+  }
+  function setSeg(k, v) {
+    if (k === "sem") {
+      sem = v;
+      ov.querySelector("#ahSem1").classList.toggle("sel", v === "1");
+      ov.querySelector("#ahSem2").classList.toggle("sel", v === "2");
+    } else {
+      examType = v;
+      ov.querySelector("#ahTypeCAT").classList.toggle("sel", v === "CAT");
+      ov.querySelector("#ahTypeFinal").classList.toggle("sel", v === "Final");
+    }
+  }
+
+  async function generateExam() {
+    curSubj = ov.querySelector("#ahSubject").value.trim() || "AAD 2204: CHEMISTRY";
+    curYear = ov.querySelector("#ahYear").value.trim() || "First Year";
+    curUni = ov.querySelector("#ahUni").value.trim() || store.uni;
+    curName = ov.querySelector("#ahFullname").value.trim() || store.name;
+    toast("Generating exam paper…");
+    examQuestions = [
+      {
+        q: "QUESTION ONE (30 MARKS)",
+        subs: [
+          { t: "a) Define the core principles underlying " + curSubj + ".", m: "(8 marks)" },
+          { t: "b) Explain two real-world applications in East Africa or industry.", m: "(10 marks)" },
+          { t: "c) Solve or derive a worked example illustrating a key concept.", m: "(12 marks)" }
+        ]
+      },
+      {
+        q: "QUESTION TWO (15 MARKS)",
+        subs: [
+          { t: "a) Compare two major methods or theories in " + curSubj + ".", m: "(8 marks)" },
+          { t: "b) Outline common mistakes students make and how to avoid them.", m: "(7 marks)" }
+        ]
+      }
+    ];
     try {
-      const r = await fetch(`${PROXY}/api/ai`, {
+      const prompt = `Create a JSON university exam paper for "${curSubj}" (${curUni}, ${curYear}, Semester ${sem}, ${examType}). Return ONLY valid JSON array of 3 objects: [{"q":"QUESTION ONE (30 MARKS)","subs":[{"t":"a) ...","m":"(10 marks)"}]}]. No markdown fences.`;
+      const reply = await callForgeAI(prompt, "You are a university examiner. Return ONLY valid JSON.");
+      const cleaned = reply.replace(/```json|```/g, "").trim();
+      const parsed = JSON.parse(cleaned);
+      if (Array.isArray(parsed) && parsed.length) examQuestions = parsed;
+    } catch {}
+    renderExamPaper();
+    hideHallForms();
+    ov.querySelector("#ahLiveExam").classList.remove("ah-hidden");
+    ov.classList.add("exam-mode");
+    examTimeLeft = examType === "CAT" ? 1800 : 5400;
+    startExamTimer();
+    ov.scrollTop = 0;
+  }
+
+  function renderExamPaper() {
+    const container = ov.querySelector("#ahLiveExam");
+    const timeLabel = examType === "CAT" ? "30 MINS" : "1½ HOURS";
+    let html = `
+      <div class="ah-exam-paper">
+        <div class="ah-paper-header">
+          <img src="${UNI_LOGO}" alt="Logo">
+          <h2>${esc(curUni.toUpperCase())}</h2>
+          <p>Official Assessment Sheet • Astral Exam Hub</p>
+          <div class="ah-paper-meta">
+            UNIVERSITY EXAMINATIONS<br>
+            ${esc(curYear.toUpperCase())} SEMESTER ${esc(sem)} ${esc(examType.toUpperCase())}<br>
+            ${esc(curSubj.toUpperCase())}
+          </div>
+          <div style="display:flex;justify-content:space-between;font-size:11px;font-weight:700;border-top:1px solid #000;border-bottom:1px solid #000;padding:4px 0;margin-top:8px">
+            <span>DATE: ${esc(new Date().toLocaleDateString())}</span>
+            <span>TIME: ${timeLabel}</span>
+          </div>
+          <div class="ah-paper-instructions">INSTRUCTIONS: Answer all required questions. Copy/paste is disabled during an active sitting.</div>
+        </div>
+        <div id="ahTimer" style="text-align:center;font-size:20px;font-weight:800;color:#c25400;margin:8px 0">30:00</div>
+    `;
+    examQuestions.forEach((q, qi) => {
+      html += `<div class="ah-paper-q"><h4>${esc(q.q)}</h4>`;
+      (q.subs || []).forEach((s, si) => {
+        const subId = `q_${qi}_${si}`;
+        html += `
+          <div class="ah-paper-sub">
+            <div style="flex:1">${esc(s.t)}
+              <div class="ah-q-answer-zone">
+                <textarea id="ah_ans_${subId}" placeholder="Type your answer here..."></textarea>
+                <div class="ah-cam-box" data-cam="${subId}">
+                  <svg viewBox="0 0 24 24"><path d="M12 15.2A3.2 3.2 0 1 0 8.8 12 3.2 3.2 0 0 0 12 15.2zM9 2L7.17 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-3.17L15 2H9zm3 15a5 5 0 1 1 5-5 5 5 0 0 1-5 5z"/></svg>
+                  Camera Capture — Tap to attach written work
+                </div>
+                <div class="ah-cam-preview" id="ah_prev_${subId}"></div>
+              </div>
+            </div>
+            <span class="ah-marks">${esc(s.m || "")}</span>
+          </div>
+        `;
+      });
+      html += `</div><div class="ah-page-break"></div>`;
+    });
+    html += `
+        <button class="ah-btn ah-btn-orange ah-btn-big" id="ahSubmitExamBtn" type="button">Finish &amp; Submit for Grading</button>
+        <button class="ah-btn ah-btn-light ah-btn-big" id="ahExitExamBtn" type="button">Exit Exam</button>
+        <div class="ah-paper-footer">
+          <img src="${UNI_LOGO}" alt="">
+          <span>Astral Exam Hub • ${esc(curSubj)}</span>
+        </div>
+      </div>
+    `;
+    container.innerHTML = html;
+    container.querySelectorAll("[data-cam]").forEach((box) => {
+      box.onclick = () => {
+        activeSubId = box.dataset.cam;
+        ov.querySelector("#ahCameraModal").classList.add("open");
+        navigator.mediaDevices?.getUserMedia({ video: { facingMode: "environment" } })
+          .then((stream) => {
+            examStream = stream;
+            ov.querySelector("#ahExamVideo").srcObject = stream;
+          })
+          .catch(() => {
+            stopCamera();
+            toast("Camera access denied.");
+          });
+      };
+    });
+    container.querySelector("#ahSubmitExamBtn").onclick = submitExam;
+    container.querySelector("#ahExitExamBtn").onclick = exitExam;
+    typeset(container);
+  }
+
+  function startExamTimer() {
+    clearInterval(examTimer);
+    const upd = () => {
+      const m = Math.floor(examTimeLeft / 60);
+      const s = examTimeLeft % 60;
+      const el = ov.querySelector("#ahTimer");
+      if (el) el.textContent = m + ":" + (s < 10 ? "0" : "") + s;
+    };
+    upd();
+    examTimer = setInterval(() => {
+      examTimeLeft--;
+      upd();
+      if (examTimeLeft <= 0) {
+        clearInterval(examTimer);
+        submitExam();
+      }
+    }, 1000);
+  }
+
+  function exitExam() {
+    clearInterval(examTimer);
+    stopCamera();
+    ov.classList.remove("exam-mode");
+    hideHallForms();
+    ov.querySelector("#ahViewStart").classList.remove("ah-hidden");
+  }
+
+  async function submitExam() {
+    clearInterval(examTimer);
+    stopCamera();
+    ov.classList.remove("exam-mode");
+    toast("Grading your paper…");
+    let answersSummary = "";
+    examQuestions.forEach((q, qi) => {
+      (q.subs || []).forEach((s, si) => {
+        const val = ov.querySelector(`#ah_ans_q_${qi}_${si}`)?.value?.trim() || "(blank)";
+        answersSummary += `${q.q} ${s.t}\nStudent: ${val}\n\n`;
+      });
+    });
+
+    let score = 70;
+    let feedback = "Good attempt. Review core definitions and show all steps.";
+    try {
+      const res = await callForgeAI(
+        `Grade this student exam for "${curSubj}". Return JSON only: {"score": 0-100, "feedback": "short 2-sentence marking scheme summary", "weakTopic": "short topic name"}.\n\n${answersSummary.slice(0, 3500)}`,
+        "You are a fair university examiner. Return ONLY valid JSON."
+      );
+      const parsed = JSON.parse(res.replace(/```json|```/g, "").trim());
+      if (typeof parsed.score === "number") score = Math.max(0, Math.min(100, Math.round(parsed.score)));
+      if (parsed.feedback) feedback = String(parsed.feedback);
+      if (parsed.weakTopic) store.focus.push(curSubj + " — " + String(parsed.weakTopic));
+    } catch {
+      const answeredCount = answersSummary.split("Student: ").slice(1).filter((x) => !x.startsWith("(blank)")).length;
+      score = answeredCount > 0 ? Math.min(92, 55 + answeredCount * 8) : 40;
+    }
+
+    store.papers++;
+    store.totalScore += score;
+    if (score >= 80) store.certs++;
+    store.history.push({ subj: curSubj, score, date: new Date().toLocaleString(), type: examType });
+    store.cards.push({ cardQ: curSubj + ": Key concept check", cardA: feedback });
+    store.completedFeed.push({
+      id: "ex_" + Date.now(),
+      title: curSubj + " — " + examType,
+      author: curName,
+      ts: Date.now(),
+      snippet: feedback,
+      fullText: `${curUni}\n${curSubj} (${examType})\nScore: ${score}%\n\n${feedback}\n\n${answersSummary}`
+    });
+    if (isMulti && multiCode) {
+      const rec = { code: multiCode, subj: curSubj, student: curName, score, ts: Date.now() };
+      store.multiResults.push(rec);
+      fetch(`${RTDB}/astral_hub/results/${encodeURIComponent(multiCode)}.json`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          prompt: q,
-          system: "You are Astral Exam Tutor. Give clear, concise, step-by-step exam solutions with valid LaTeX ($...$ and $$...$$).",
-        }),
+        body: JSON.stringify(rec)
+      }).catch(() => {});
+    }
+    saveStore();
+    renderAll();
+    exitExam();
+    go("home");
+    toast("Graded: " + score + "%");
+    beep(880);
+  }
+
+  // AI Study
+  function setAIMode(mode) {
+    aiMode = mode;
+    ov.querySelector("#ahAiDrawer").classList.remove("open");
+    ov.querySelectorAll("[data-aimode]").forEach((b) => b.classList.toggle("active", b.dataset.aimode === mode));
+    const body = ov.querySelector("#ahAiChatBody");
+    const intro = {
+      playground: "Ask anything or verify your coursework step-by-step.",
+      math: "Math Validator: Enter an equation or integral to check step-by-step.",
+      gap: "Gap Practice: Share a topic you struggle with and I'll quiz you on it.",
+      files: store.books.length
+        ? "Uploaded Books: " + store.books.map((b) => esc(b.name)).join(", ")
+        : "No uploaded books yet. Upload PDFs or photos in Packs.",
+      readiness: `Readiness Score: ${store.papers ? Math.round(store.totalScore / store.papers) : 0}% across ${store.papers} sat paper(s).`
+    };
+    body.innerHTML = `<div class="ah-bubble in">${intro[mode] || intro.playground}</div>`;
+  }
+
+  async function askAI() {
+    const inp = ov.querySelector("#ahAiInput");
+    const q = inp.value.trim();
+    if (!q) return;
+    const body = ov.querySelector("#ahAiChatBody");
+    const subj = ov.querySelector("#ahAiSubject").value;
+    body.innerHTML += `<div class="ah-bubble out">${esc(q)}<div class="ah-meta">You</div></div>`;
+    inp.value = "";
+    const loading = document.createElement("div");
+    loading.className = "ah-bubble in";
+    loading.textContent = "Thinking…";
+    body.appendChild(loading);
+    body.scrollTop = body.scrollHeight;
+    try {
+      const reply = await callForgeAI(
+        `[Mode: ${aiMode} | Subject: ${subj}]\n${q}`
+      );
+      loading.innerHTML = `${fmtRich(reply)}<div class="ah-meta">Astral Tutor</div>`;
+      typeset(loading);
+    } catch {
+      loading.textContent = "Failed, try again.";
+    }
+    body.scrollTop = body.scrollHeight;
+  }
+
+  // Real-time Shared Users Chat (Firebase RTDB REST)
+  async function loadChat() {
+    try {
+      const r = await fetch(`${RTDB}/astral_hub/chat.json?orderBy="$key"&limitToLast=40`);
+      if (!r.ok) return;
+      const data = await r.json();
+      const body = ov.querySelector("#ahUsersChatBody");
+      const list = data && typeof data === "object" ? Object.values(data) : [];
+      const sig = JSON.stringify(list.map((x) => x.ts + ":" + x.text));
+      if (sig === lastChatSig) return;
+      lastChatSig = sig;
+      if (!list.length) {
+        body.innerHTML = `<div class="ah-bubble in">Say hi to start the shared study room.</div>`;
+        return;
+      }
+      body.innerHTML = list.map((m) => {
+        const mine = m.author === store.name;
+        return `<div class="ah-bubble ${mine ? "out" : "in"}">${mine ? "" : `<b>${esc(m.author || "Student")}</b><br>`}${esc(m.text)}<div class="ah-meta">${esc(m.time || "")}</div></div>`;
+      }).join("");
+      body.scrollTop = body.scrollHeight;
+    } catch {}
+  }
+  function startChatSync() {
+    loadChat();
+    if (chatPoll) clearInterval(chatPoll);
+    chatPoll = setInterval(loadChat, 4000);
+  }
+  function stopChatSync() {
+    if (chatPoll) { clearInterval(chatPoll); chatPoll = null; }
+  }
+  async function sendUserMsg() {
+    const inp = ov.querySelector("#ahUserMsg");
+    const v = inp.value.trim();
+    if (!v) return;
+    inp.value = "";
+    const msg = {
+      author: store.name,
+      text: v,
+      ts: Date.now(),
+      time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+    };
+    const body = ov.querySelector("#ahUsersChatBody");
+    body.innerHTML += `<div class="ah-bubble out">${esc(msg.text)}<div class="ah-meta">${esc(msg.time)}</div></div>`;
+    body.scrollTop = body.scrollHeight;
+    try {
+      await fetch(`${RTDB}/astral_hub/chat.json`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(msg)
       });
-      const j = await r.json().catch(() => ({}));
-      if (!r.ok || !j.text) throw new Error(j.error || `HTTP ${r.status}`);
-      out.innerHTML = `<div class="ah-answer">${esc(j.text)}</div>`;
-      typeset(out);
-    } catch (e) {
-      out.innerHTML = `<div class="ah-muted" style="color:#fca5a5">Error: ${esc(e.message)}</div>`;
-    } finally {
-      btn.disabled = false;
+      loadChat();
+    } catch {
+      toast("Failed, try again.");
     }
   }
 
-  function renderExams() {
-    const box = document.getElementById("ahExList");
-    if (!box) return;
-    const list = readLS(LS.exams, []).sort((a, b) => new Date(a.date) - new Date(b.date));
-    if (!list.length) {
-      box.innerHTML = `<div class="ah-muted">No exams scheduled yet. Add one above to start counting down.</div>`;
-      return;
+  // Certificates
+  function openCertificates() {
+    if (!store.certs) {
+      return openModal("Certificates", `<p style="font-size:13px">Score 80% or higher on an exam to earn a certificate.</p>`);
     }
-    box.innerHTML = list.map((ex) => {
-      const diff = new Date(ex.date).getTime() - Date.now();
-      const label = diff <= 0 ? "Now / Past" : `${Math.floor(diff / 86400000)}d ${Math.floor((diff % 86400000) / 3600000)}h left`;
-      return `<div class="ah-item"><div><div class="ah-item-title">${esc(ex.code)}</div><div class="ah-item-sub">${esc(new Date(ex.date).toLocaleString())} · <strong>${label}</strong></div></div><button class="ah-btn danger" data-exdel="${esc(ex.id)}" type="button">Remove</button></div>`;
-    }).join("");
-    box.querySelectorAll("[data-exdel]").forEach((b) => {
-      b.onclick = () => {
-        writeLS(LS.exams, readLS(LS.exams, []).filter((x) => x.id !== b.dataset.exdel));
-        renderExams();
+    openModal("Certificates", `
+      <canvas id="ahCertCanvas" class="ah-cert-canvas" width="600" height="400"></canvas>
+      <button class="ah-btn ah-btn-orange ah-btn-big" id="ahDlCertBtn" type="button">Download Certificate (PNG)</button>
+    `);
+    const canvas = ov.querySelector("#ahCertCanvas");
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#fffdf8"; ctx.fillRect(0, 0, 600, 400);
+    ctx.strokeStyle = "#c25400"; ctx.lineWidth = 8; ctx.strokeRect(12, 12, 576, 376);
+    ctx.fillStyle = "#c25400"; ctx.font = "bold 24px Georgia"; ctx.textAlign = "center";
+    ctx.fillText("CERTIFICATE OF ACHIEVEMENT", 300, 70);
+    ctx.fillStyle = "#333"; ctx.font = "14px Georgia"; ctx.fillText("This certifies that", 300, 118);
+    ctx.fillStyle = "#111"; ctx.font = "bold 28px Georgia"; ctx.fillText(store.name, 300, 162);
+    ctx.fillStyle = "#333"; ctx.font = "13px Georgia";
+    ctx.fillText("has successfully completed the assessment at", 300, 200);
+    ctx.fillText(store.uni, 300, 222);
+    ctx.fillText("Average: " + (store.papers ? Math.round(store.totalScore / store.papers) : 0) + "% • " + new Date().toLocaleDateString(), 300, 258);
+    ctx.font = "italic 16px Georgia"; ctx.fillText("Astral Academic Registrar", 300, 338);
+    ov.querySelector("#ahDlCertBtn").onclick = () => {
+      const a = document.createElement("a");
+      a.href = canvas.toDataURL("image/png");
+      a.download = "Astral_Certificate_" + store.name.replace(/\s+/g, "_") + ".png";
+      a.click();
+      toast("Certificate Downloaded!");
+    };
+  }
+
+  function bindEvents() {
+    ov.querySelector("#ahBackForgeBtn").onclick = () => window.closeExamHub();
+    ov.querySelector("#ahTopAiBtn").onclick = () => go("ai");
+    ov.querySelector("#ahTopAvatar").onclick = () => go("more");
+    ov.querySelector("#ahOpenHallBtn").onclick = () => go("hall");
+    ov.querySelector("#ahOpenFlashBtn").onclick = openFlash;
+    ov.querySelector("#ahViewHistLink").onclick = () => { go("hall"); switchHallTab("history"); };
+    ov.querySelector("#ahOpenFocusLink").onclick = () => {
+      openModal("Active Focus Areas", store.focus.length
+        ? store.focus.map((f) => `<div class="ah-hist-item">${esc(f)}</div>`).join("")
+        : `<p style="font-size:12px">No focus areas yet.</p>`);
+    };
+    ov.querySelector("#ahOpenCertsLink").onclick = openCertificates;
+    ov.querySelector("#ahCertBtn").onclick = openCertificates;
+    ov.querySelector("#ahModalClose").onclick = closeModal;
+    ov.querySelector("#ahModal").onclick = (e) => { if (e.target.id === "ahModal") closeModal(); };
+
+    ov.querySelectorAll(".ah-nav-item").forEach((b) => { b.onclick = () => go(b.dataset.ahnav); });
+
+    // Home Auto Question
+    ov.querySelector("#ahNewAutoQBtn").onclick = async () => {
+      toast("Generating question…");
+      try {
+        const res = await callForgeAI("Give one short university revision question and solution in JSON only: {\"title\":\"Subject: Topic\",\"body\":\"<b>Question:</b> ...<br><b>Solution:</b> ...\"}");
+        const parsed = JSON.parse(res.replace(/```json|```/g, "").trim());
+        if (parsed.title && parsed.body) {
+          autoQuestions.unshift({ title: String(parsed.title), body: fmtRich(String(parsed.body)).replace(/&lt;(\/?)(b|br|sup|sub)&gt;/gi, "<$1$2>") });
+          autoQuestions = autoQuestions.slice(0, 6);
+          renderAutoQuestions();
+        }
+      } catch {
+        toast("Failed, try again.");
+      }
+    };
+
+    // Posts
+    const addPost = (isQ) => {
+      const inp = ov.querySelector("#ahPostInput");
+      const text = inp.value.trim();
+      if (!text) return toast("Type something first");
+      store.posts.unshift({ author: store.name, avatar: store.avatar, text, isQ, time: "Just now", likes: 0, liked: false });
+      store.posts = store.posts.slice(0, 30);
+      inp.value = "";
+      saveStore();
+      renderPosts();
+      toast("Posted!");
+    };
+    ov.querySelector("#ahPostBtn").onclick = () => addPost(false);
+    ov.querySelector("#ahAskPostBtn").onclick = () => addPost(true);
+
+    // Add unit modal (non-blocking)
+    ov.querySelector("#ahAddUnitBtn").onclick = () => {
+      openModal("Add Exam Unit", `
+        <label>Unit Name</label><input id="ahUnitName" placeholder="e.g. CSC 211">
+        <label>Days Left</label><input id="ahUnitDays" type="number" min="1" value="14">
+        <button class="ah-btn ah-btn-orange ah-btn-big" id="ahSaveUnitBtn" type="button">Add Unit</button>
+      `);
+      ov.querySelector("#ahSaveUnitBtn").onclick = () => {
+        const name = ov.querySelector("#ahUnitName").value.trim();
+        const days = ov.querySelector("#ahUnitDays").value.trim();
+        if (!name || !days) return;
+        store.units.push({ name, days });
+        saveStore();
+        renderUnits();
+        closeModal();
+        toast("Unit added");
       };
-    });
+    };
+
+    ov.querySelector("#ahOpenResultsBtn").onclick = async () => {
+      openModal("Multi-User Results", `<p style="font-size:12px">Loading shared results…</p>`);
+      let rows = store.multiResults.slice();
+      if (multiCode) {
+        try {
+          const r = await fetch(`${RTDB}/astral_hub/results/${encodeURIComponent(multiCode)}.json`);
+          const data = await r.json();
+          if (data && typeof data === "object") rows = Object.values(data);
+        } catch {}
+      }
+      ov.querySelector("#ahMBody").innerHTML = rows.length
+        ? rows.map((r) => `<div class="ah-hist-item"><b>${esc(r.subj)}</b> (${esc(r.code || "")})<br>${esc(r.student || store.name)} — <b>${esc(r.score)}%</b></div>`).join("")
+        : `<p style="font-size:13px">No multi-user results yet.</p>`;
+    };
+
+    // Hall
+    ov.querySelector("#ahTabStart").onclick = () => switchHallTab("start");
+    ov.querySelector("#ahTabHist").onclick = () => switchHallTab("history");
+    ov.querySelector("#ahStartPersonalBtn").onclick = () => { isMulti = false; showHallForm("personal"); };
+    ov.querySelector("#ahOpenLobbyBtn").onclick = () => showHallForm("lobby");
+    ov.querySelector("#ahBackStart1").onclick = () => switchHallTab("start");
+    ov.querySelector("#ahBackStart2").onclick = () => switchHallTab("start");
+    ov.querySelector("#ahSem1").onclick = () => setSeg("sem", "1");
+    ov.querySelector("#ahSem2").onclick = () => setSeg("sem", "2");
+    ov.querySelector("#ahTypeCAT").onclick = () => setSeg("type", "CAT");
+    ov.querySelector("#ahTypeFinal").onclick = () => setSeg("type", "Final");
+    ov.querySelector("#ahGenExamBtn").onclick = generateExam;
+    ov.querySelector("#ahElitePersBtn").onclick = () => { isMulti = false; showHallForm("personal"); toast("ELITE practice mode unlocked."); };
+    ov.querySelector("#ahEliteMultiBtn").onclick = () => { isMulti = true; showHallForm("lobby"); toast("ELITE group mode ready."); };
+
+    ov.querySelector("#ahHostBtn").onclick = async () => {
+      const subj = ov.querySelector("#ahHostSubject").value.trim() || "MATH 142";
+      const code = "AX-" + Math.floor(1000 + Math.random() * 9000);
+      multiCode = code;
+      isMulti = true;
+      try {
+        await fetch(`${RTDB}/astral_hub/lobbies/${code}.json`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ code, subj, host: store.name, uni: store.uni, ts: Date.now() })
+        });
+        toast("Session Published! Code: " + code);
+      } catch {
+        toast("Saved locally. Code: " + code);
+      }
+      ov.querySelector("#ahJoinCode").value = code;
+    };
+    ov.querySelector("#ahJoinBtn").onclick = async () => {
+      const c = ov.querySelector("#ahJoinCode").value.trim().toUpperCase();
+      if (!/^AX-\d{4}$/.test(c)) return toast("Invalid code format (AX-1234)");
+      try {
+        const r = await fetch(`${RTDB}/astral_hub/lobbies/${c}.json`);
+        const d = await r.json();
+        if (d && d.subj) {
+          ov.querySelector("#ahSubject").value = d.subj;
+          toast("Joined " + c + " — " + d.subj);
+        } else if (c !== multiCode) {
+          return toast("Session code not found.");
+        }
+      } catch {}
+      isMulti = true;
+      multiCode = c;
+      showHallForm("personal");
+    };
+
+    // Camera modal
+    ov.querySelector("#ahCloseCamBtn").onclick = stopCamera;
+    ov.querySelector("#ahCaptureBtn").onclick = () => {
+      const vid = ov.querySelector("#ahExamVideo");
+      const c = document.createElement("canvas");
+      c.width = 240; c.height = 240;
+      c.getContext("2d").drawImage(vid, 0, 0, 240, 240);
+      const data = c.toDataURL("image/jpeg", 0.78);
+      const prev = ov.querySelector("#ah_prev_" + activeSubId);
+      if (prev) prev.innerHTML += `<img src="${data}" alt="Captured">`;
+      stopCamera();
+      toast("Captured and attached.");
+    };
+
+    // AI Study
+    ov.querySelector("#ahAiMenuBtn").onclick = () => ov.querySelector("#ahAiDrawer").classList.add("open");
+    ov.querySelector("#ahAiDrawer").onclick = (e) => { if (e.target.id === "ahAiDrawer") e.target.classList.remove("open"); };
+    ov.querySelectorAll("[data-aimode]").forEach((b) => { b.onclick = () => setAIMode(b.dataset.aimode); });
+    ov.querySelector("#ahPillTutor").onclick = () => setAIMode("playground");
+    ov.querySelector("#ahPillMath").onclick = () => setAIMode("math");
+    ov.querySelector("#ahPillGap").onclick = () => setAIMode("gap");
+    ov.querySelector("#ahAiSendBtn").onclick = askAI;
+    ov.querySelector("#ahAiInput").addEventListener("keydown", (e) => { if (e.key === "Enter") askAI(); });
+
+    // Users Chat
+    ov.querySelector("#ahUserSendBtn").onclick = sendUserMsg;
+    ov.querySelector("#ahUserMsg").addEventListener("keydown", (e) => { if (e.key === "Enter") sendUserMsg(); });
+
+    // Packs & Book Upload
+    ov.querySelector("#ahGenPackBtn").onclick = async () => {
+      const topic = ov.querySelector("#ahPackTopic").value.trim() || "Introduction to Calculus";
+      const year = ov.querySelector("#ahPackYear").value.trim() || "Year 1 Sem 1";
+      toast("Generating study pack…");
+      let outline = ["Core Concepts & Definitions", "Worked Examples", "Practice Questions", "Revision Checklist"];
+      try {
+        const res = await callForgeAI(`Give 5 concise syllabus subtopics for "${topic}" (${selCat}, ${year}) as a JSON string array only.`);
+        const parsed = JSON.parse(res.replace(/```json|```/g, "").trim());
+        if (Array.isArray(parsed) && parsed.length) outline = parsed.slice(0, 6).map(String);
+      } catch {}
+      store.packs.push({ name: topic, topic: selCat + " • " + year, outline });
+      ov.querySelector("#ahPackTopic").value = "";
+      saveStore();
+      renderPacks();
+      toast("Study Pack Generated!");
+    };
+    ov.querySelector("#ahUploadBookBtn").onclick = async () => {
+      const files = Array.from(ov.querySelector("#ahBookFile").files || []);
+      if (!files.length) return toast("Select a PDF or photo first");
+      const prog = ov.querySelector("#ahUploadProgress");
+      prog.textContent = `Uploading ${files.length} file(s)…`;
+      try {
+        for (const f of files) {
+          const fd = new FormData();
+          fd.append("file", f);
+          fd.append("upload_preset", CLOUD_PRESET);
+          const r = await fetch(CLOUD_URL, { method: "POST", body: fd });
+          const d = await r.json();
+          if (!r.ok || !d.secure_url) throw new Error("Upload failed");
+          const bookName = f.name.replace(/\.[^.]+$/, "");
+          store.books.push({ name: bookName, url: d.secure_url });
+          store.packs.push({ name: bookName, topic: "Uploaded Book", outline: ["Chapter 1: " + bookName, "Key Concepts", "Practice Questions"] });
+        }
+        saveStore();
+        renderPacks();
+        prog.textContent = "";
+        ov.querySelector("#ahBookFile").value = "";
+        toast("Uploaded to your bookshelf!");
+      } catch {
+        prog.textContent = "";
+        toast("Failed, try again.");
+      }
+    };
+
+    // Profile & Settings
+    ov.querySelector("#ahSaveProfileBtn").onclick = () => {
+      store.name = ov.querySelector("#ahSetName").value.trim() || store.name;
+      store.uni = ov.querySelector("#ahSetUni").value.trim() || store.uni;
+      saveStore();
+      renderAll();
+      toast("Profile Saved");
+    };
+    ov.querySelector("#ahAvatarUpload").onchange = (e) => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => { store.avatar = ev.target.result; saveStore(); renderAll(); toast("Avatar Updated"); };
+      reader.readAsDataURL(f);
+    };
+    ov.querySelector("#ahThemeSelect").onchange = (e) => { applyTheme(e.target.value); saveStore(); toast("Theme: " + e.target.value); };
+    ov.querySelector("#ahSoundToggle").onchange = (e) => { store.sound = e.target.checked; saveStore(); toast("Sound " + (store.sound ? "On" : "Off")); };
+    ov.querySelector("#ahBgBtn").onclick = () => {
+      themeIdx = (themeIdx + 1) % BG_THEMES.length;
+      const tint = store.theme === "Dark" ? "rgba(22,17,13,.90)" : "rgba(253,246,233,.90)";
+      ov.style.backgroundImage = `linear-gradient(${tint},${tint}), url('${BG_THEMES[themeIdx]}')`;
+      toast("Background updated");
+    };
+
+    // Anti-cheat scoped to active exam sitting inside #examHubOverlay
+    const guard = (e) => {
+      if (ov && !ov.classList.contains("hidden") && ov.classList.contains("exam-mode")) {
+        e.preventDefault();
+        toast("Blocked during active exam");
+      }
+    };
+    document.addEventListener("copy", guard);
+    document.addEventListener("paste", guard);
+    document.addEventListener("contextmenu", guard);
   }
 
-  function getCards() {
-    const saved = readLS(LS.cards, null);
-    if (saved && saved.length) return saved;
-    return DEFAULT_CARDS.slice();
-  }
-
-  function renderFlashcards() {
-    const cards = getCards();
-    const lbl = document.getElementById("ahFcLbl");
-    const txt = document.getElementById("ahFcTxt");
-    const cnt = document.getElementById("ahFcCount");
-    if (!lbl || !txt || !cnt) return;
-    if (!cards.length) {
-      lbl.textContent = "Empty";
-      txt.textContent = "Add a flashcard below";
-      cnt.textContent = "0 / 0";
-      return;
+  function openFlash() {
+    if (!store.cards.length) {
+      store.cards.push({ cardQ: "State the Fundamental Theorem of Calculus (Part 1).", cardA: "If f is continuous on [a,b] and F(x) = ∫ₐˣ f(t) dt, then F'(x) = f(x)." });
+      saveStore();
     }
-    fcIndex = ((fcIndex % cards.length) + cards.length) % cards.length;
-    const c = cards[fcIndex];
-    lbl.textContent = fcFlipped ? "Answer (tap to hide)" : "Question (tap to flip)";
-    txt.textContent = fcFlipped ? c.a : c.q;
-    cnt.textContent = `${fcIndex + 1} / ${cards.length}`;
-    typeset(txt);
-  }
-
-  function renderGpa() {
-    const list = readLS(LS.gpa, []);
-    const box = document.getElementById("ahGpaList");
-    const val = document.getElementById("ahGpaVal");
-    const credEl = document.getElementById("ahGpaCredits");
-    if (!box) return;
-    let pts = 0, creds = 0;
-    list.forEach((c) => { pts += c.grade * c.credits; creds += c.credits; });
-    val.textContent = creds ? (pts / creds).toFixed(2) : "0.00";
-    credEl.textContent = `${creds} credits`;
-    box.innerHTML = list.map((c) => `<div class="ah-item"><div><div class="ah-item-title">${esc(c.name)}</div><div class="ah-item-sub">${c.credits} credits · ${c.grade.toFixed(1)} pts</div></div><button class="ah-btn danger" data-gdel="${esc(c.id)}" type="button">Remove</button></div>`).join("");
-    box.querySelectorAll("[data-gdel]").forEach((b) => {
-      b.onclick = () => {
-        writeLS(LS.gpa, readLS(LS.gpa, []).filter((x) => x.id !== b.dataset.gdel));
-        renderGpa();
+    fIdx = 0;
+    const render = () => {
+      const c = store.cards[fIdx];
+      openModal("Flashcards", `
+        <div style="background:#2b1a08;color:#fff;padding:18px;border-radius:14px;text-align:center">
+          <small style="letter-spacing:1px;color:#ffcc80">QUESTION ${fIdx + 1} / ${store.cards.length}</small>
+          <h3 style="margin:10px 0;font-size:15px;color:#fff">${esc(c.cardQ)}</h3>
+          <button class="ah-btn ah-btn-yellow" id="ahFlipBtn" type="button">Flip Answer</button>
+          <p id="ahFlashAns" class="ah-hidden" style="margin-top:10px;font-size:13px;line-height:1.5;color:#fff">${esc(c.cardA)}</p>
+        </div>
+        <div style="display:flex;gap:6px;margin-top:10px;justify-content:center">
+          <button class="ah-btn ah-btn-light" id="ahFcPrev" type="button">Prev</button>
+          <button class="ah-btn ah-btn-orange" id="ahFcKnow" type="button">I Know It</button>
+          <button class="ah-btn ah-btn-dark" id="ahFcNext" type="button">Next</button>
+        </div>
+      `);
+      ov.querySelector("#ahFlipBtn").onclick = () => ov.querySelector("#ahFlashAns").classList.toggle("ah-hidden");
+      ov.querySelector("#ahFcPrev").onclick = () => { fIdx = (fIdx - 1 + store.cards.length) % store.cards.length; render(); };
+      ov.querySelector("#ahFcNext").onclick = () => { fIdx = (fIdx + 1) % store.cards.length; render(); };
+      ov.querySelector("#ahFcKnow").onclick = () => {
+        store.known++;
+        if (store.known >= 5) { store.streak++; store.known = 0; toast("5/5 Done! Streak +1"); }
+        saveStore();
+        renderAll();
+        fIdx = (fIdx + 1) % store.cards.length;
+        render();
       };
-    });
+    };
+    render();
   }
 
-  function updateTimer() {
-    const el = document.getElementById("ahTimerDisp");
-    if (!el) return;
-    const m = String(Math.floor(timerSec / 60)).padStart(2, "0");
-    const s = String(timerSec % 60).padStart(2, "0");
-    el.textContent = `${m}:${s}`;
-  }
-
-  function bindEvents(ov) {
-    ov.querySelector("#ahCloseBtn").onclick = () => ov.classList.add("hidden");
-    ov.querySelectorAll("[data-ahtab]").forEach((b) => { b.onclick = () => switchTab(b.dataset.ahtab); });
-    ov.querySelector("#ahPaperBtn").onclick = searchPapers;
-    ov.querySelector("#ahPaperQ").addEventListener("keydown", (e) => { if (e.key === "Enter") searchPapers(); });
-
-    ov.querySelector("#ahTutorBtn").onclick = askTutor;
-    ov.querySelector("#ahTutorClear").onclick = () => {
-      ov.querySelector("#ahTutorIn").value = "";
-      ov.querySelector("#ahTutorOut").innerHTML = `<div class="ah-muted">Cleared.</div>`;
-    };
-
-    ov.querySelector("#ahExAdd").onclick = () => {
-      const code = ov.querySelector("#ahExCode").value.trim();
-      const date = ov.querySelector("#ahExDate").value;
-      if (!code || !date) return;
-      const list = readLS(LS.exams, []);
-      list.push({ id: uid(), code, date });
-      writeLS(LS.exams, list);
-      ov.querySelector("#ahExCode").value = "";
-      renderExams();
-    };
-
-    ov.querySelector("#ahFcBox").onclick = () => { fcFlipped = !fcFlipped; renderFlashcards(); };
-    ov.querySelector("#ahFcPrev").onclick = () => { fcIndex--; fcFlipped = false; renderFlashcards(); };
-    ov.querySelector("#ahFcNext").onclick = () => { fcIndex++; fcFlipped = false; renderFlashcards(); };
-    ov.querySelector("#ahFcAdd").onclick = () => {
-      const q = ov.querySelector("#ahFcQ").value.trim();
-      const a = ov.querySelector("#ahFcA").value.trim();
-      if (!q || !a) return;
-      const cards = getCards();
-      cards.push({ id: uid(), q, a });
-      writeLS(LS.cards, cards);
-      fcIndex = cards.length - 1;
-      fcFlipped = false;
-      ov.querySelector("#ahFcQ").value = "";
-      ov.querySelector("#ahFcA").value = "";
-      renderFlashcards();
-    };
-    ov.querySelector("#ahFcDel").onclick = () => {
-      const cards = getCards();
-      if (!cards.length) return;
-      cards.splice(fcIndex, 1);
-      writeLS(LS.cards, cards);
-      fcFlipped = false;
-      renderFlashcards();
-    };
-
-    ov.querySelector("#ahGpaAdd").onclick = () => {
-      const name = ov.querySelector("#ahGpaName").value.trim();
-      const credits = parseFloat(ov.querySelector("#ahGpaCred").value) || 0;
-      const grade = parseFloat(ov.querySelector("#ahGpaGrade").value);
-      if (!name || credits <= 0) return;
-      const list = readLS(LS.gpa, []);
-      list.push({ id: uid(), name, credits, grade });
-      writeLS(LS.gpa, list);
-      ov.querySelector("#ahGpaName").value = "";
-      renderGpa();
-    };
-
-    ov.querySelector("#ahTimerStart").onclick = () => {
-      if (timerHandle) return;
-      timerHandle = setInterval(() => {
-        if (timerSec > 0) { timerSec--; updateTimer(); }
-        else { clearInterval(timerHandle); timerHandle = null; }
-      }, 1000);
-    };
-    ov.querySelector("#ahTimerPause").onclick = () => { clearInterval(timerHandle); timerHandle = null; };
-    ov.querySelector("#ahTimerReset").onclick = () => { clearInterval(timerHandle); timerHandle = null; timerSec = 25 * 60; ov.querySelector("#ahTimerMode").textContent = "Focus Session"; updateTimer(); };
-    ov.querySelector("#ahTimerBreak").onclick = () => { clearInterval(timerHandle); timerHandle = null; timerSec = 5 * 60; ov.querySelector("#ahTimerMode").textContent = "Short Break"; updateTimer(); };
-  }
-
-  // Override Forge's openExamHub / closeExamHub globally
   window.openExamHub = function (tab) {
-    const ov = ensureOverlay();
-    ov.classList.remove("hidden");
-    if (tab && typeof tab === "string") {
-      const low = tab.toLowerCase();
-      if (["papers", "tutor", "countdown", "cards", "gpa", "focus"].includes(low)) switchTab(low);
-    }
+    ensureOverlay().classList.remove("hidden");
+    const map = { papers: "hall", tutor: "ai", countdown: "home", cards: "home", focus: "home", home: "home", hall: "hall", ai: "ai", users: "users", packs: "packs", more: "more" };
+    if (tab && map[String(tab).toLowerCase()]) go(map[String(tab).toLowerCase()]);
+    renderAll();
   };
   window.closeExamHub = function () {
-    const ov = document.getElementById("examHubOverlay");
-    if (ov) ov.classList.add("hidden");
+    stopCamera();
+    stopChatSync();
+    clearInterval(examTimer);
+    if (ov) {
+      ov.classList.remove("exam-mode");
+      ov.classList.add("hidden");
+    }
   };
 })();
 
