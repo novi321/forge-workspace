@@ -1,6 +1,4 @@
-/* Astral Forge Proxy — FAST TRUE STREAMING + 6 GEMINI KEYS + SPEED MODES (backtick-free for mobile copy/paste)
- * Uses Gemini 3.5 Flash Lite (:streamGenerateContent?alt=sse) + Pixabay (IMG_KEY_PIXABAY).
- */
+/* Astral Forge Proxy — FAST TRUE STREAMING + 6 GEMINI KEYS + SPEED MODES + PIXABAY */
 const express = require("express");
 const cors = require("cors");
 
@@ -38,8 +36,6 @@ function getMode(mode) {
       name: "fast",
       maxOutputTokens: 350,
       timeoutMs: 9000,
-      thinking: false,
-      thinkingLevel: "MINIMAL",
       system: "Be extremely brief and direct. Answer in 1-3 short sentences or bullet points. No fluff.",
     };
   }
@@ -48,8 +44,6 @@ function getMode(mode) {
       name: "enhanced",
       maxOutputTokens: 4096,
       timeoutMs: 45000,
-      thinking: true,
-      thinkingLevel: "HIGH",
       system: "You are Forge AI in Enhanced Research Mode. Provide a thorough, well-researched, structured answer with key facts, reasoning, examples, and valid LaTeX ($...$ and $$...$$) for math.",
     };
   }
@@ -57,12 +51,11 @@ function getMode(mode) {
     name: "standard",
     maxOutputTokens: 2048,
     timeoutMs: 25000,
-    thinking: false,
-    thinkingLevel: "MINIMAL",
     system: "You are Forge AI. Use valid LaTeX ($...$ and $$...$$) for math. Be clear and concise.",
   };
 }
 
+// ---------- PIXABAY ----------
 const PIXABAY = {
   url: "https://pixabay.com/api/",
   key: process.env.IMG_KEY_PIXABAY || "",
@@ -129,17 +122,8 @@ function buildUserParts(text, images) {
   return parts;
 }
 
-function buildGenerationConfig(cfg, includeThoughts) {
-  const gen = {
-    maxOutputTokens: cfg.maxOutputTokens,
-  };
-  if (cfg.thinkingLevel) {
-    gen.thinkingConfig = {
-      thinkingLevel: cfg.thinkingLevel,
-      includeThoughts: Boolean(includeThoughts),
-    };
-  }
-  return gen;
+function buildGenerationConfig(cfg) {
+  return { maxOutputTokens: cfg.maxOutputTokens };
 }
 
 // ---------- GEMINI NON-STREAM WITH MULTI-KEY FAILOVER ----------
@@ -150,7 +134,7 @@ async function askGemini(prompt, system, images, modeCfg) {
   const body = {
     systemInstruction: { parts: [{ text: system }] },
     contents: [{ role: "user", parts: buildUserParts(prompt, images) }],
-    generationConfig: buildGenerationConfig(cfg, cfg.thinking),
+    generationConfig: buildGenerationConfig(cfg),
   };
 
   let lastErr = null;
@@ -234,7 +218,6 @@ app.post("/api/chat", async function (req, res) {
   if (!userText) return res.status(400).json({ ok: false, error: "Empty message" });
 
   const cfg = getMode(b.mode);
-  const thinking = b.thinking !== undefined ? b.thinking !== false : cfg.thinking;
 
   res.setHeader("Content-Type", "application/x-ndjson; charset=utf-8");
   res.setHeader("Cache-Control", "no-cache, no-transform");
@@ -266,7 +249,7 @@ app.post("/api/chat", async function (req, res) {
   const body = {
     systemInstruction: { parts: [{ text: sysPrompt }] },
     contents: [{ role: "user", parts: buildUserParts(fullPrompt, b.images || []) }],
-    generationConfig: buildGenerationConfig(cfg, thinking),
+    generationConfig: buildGenerationConfig(cfg),
   };
 
   let upstream = null;
@@ -362,14 +345,21 @@ app.post("/api/chat", async function (req, res) {
 
 // ---------- IMAGE: Pixabay (IMG_KEY_PIXABAY) ----------
 async function runPixabay(prompt) {
-  if (!PIXABAY.key) throw new Error("IMG_KEY_PIXABAY missing in Render Environment");
+  if (!PIXABAY.key) {
+    throw new Error("IMG_KEY_PIXABAY missing in Render Environment");
+  }
   const cleaned =
-    String(prompt)
+    String(prompt || "")
       .replace(
         /^(please\s+)?(generate|create|make|draw|show|find|get)?\s*(an?|the)?\s*(image|photo|picture|pic|illustration|drawing)?\s*(of|for|showing)?\s*/i,
         ""
       )
-      .trim() || String(prompt);
+      .trim();
+
+  if (!cleaned) {
+    throw new Error("Empty image query");
+  }
+
   const url =
     PIXABAY.url +
     "?key=" +
@@ -377,27 +367,38 @@ async function runPixabay(prompt) {
     "&q=" +
     encodeURIComponent(cleaned) +
     "&image_type=photo&per_page=6&safesearch=true";
+
   const r = await fetchT(url, { method: "GET" }, 15000);
   const raw = await r.text();
   let j = {};
   try { j = JSON.parse(raw); } catch (_e) {}
+
   if (!r.ok) {
-    throw new Error("Pixabay HTTP " + r.status + ": " + raw.slice(0, 160));
+    throw new Error("Pixabay HTTP " + r.status + ": " + raw.slice(0, 200));
   }
+
   const hits = (j.hits || [])
-    .map(function (h) { return h.largeImageURL; })
+    .map(function (h) { return h.largeImageURL || h.webformatURL; })
     .filter(Boolean);
-  if (!hits.length) throw new Error("No Pixabay hits for: " + cleaned);
+
+  if (!hits.length) {
+    throw new Error("No Pixabay hits for: " + cleaned);
+  }
+
   return {
     url: hits[0],
+    images: hits,
     candidates: hits.slice(1).map(function (u) { return { url: u }; }),
     query: cleaned,
   };
 }
 
 async function handleImage(req, res) {
-  const prompt = (req.body && req.body.prompt) || "";
-  if (!prompt) return res.status(400).json({ ok: false, error: "Prompt required" });
+  const b = req.body || {};
+  const prompt = String(b.prompt || b.message || b.query || "").trim();
+  if (!prompt) {
+    return res.status(400).json({ ok: false, error: "Prompt/message required" });
+  }
   try {
     const r = await runPixabay(prompt);
     res.json({
@@ -405,6 +406,7 @@ async function handleImage(req, res) {
       source: "pixabay",
       provider: "pixabay",
       url: r.url,
+      images: r.images,
       candidates: r.candidates,
       query: r.query,
     });
@@ -413,10 +415,22 @@ async function handleImage(req, res) {
     res.status(502).json({ ok: false, error: e.message });
   }
 }
+
 app.post("/api/image", handleImage);
 app.post("/api/image/smart", handleImage);
 
-// ---------- Safe URL Fetcher for Forge CLI ----------
+app.get("/api/image", async function (req, res) {
+  const prompt = String(req.query.q || req.query.prompt || "").trim();
+  if (!prompt) return res.status(400).json({ ok: false, error: "q parameter required" });
+  try {
+    const r = await runPixabay(prompt);
+    res.json({ ok: true, source: "pixabay", url: r.url, images: r.images, query: r.query });
+  } catch (e) {
+    res.status(502).json({ ok: false, error: e.message });
+  }
+});
+
+// ---------- Safe URL Fetcher ----------
 function isPrivateHost(hostname) {
   const h = String(hostname || "").toLowerCase();
   if (!h || h === "localhost" || h.endsWith(".local") || h.endsWith(".internal") || h === "::1" || h === "0.0.0.0") return true;
@@ -505,5 +519,5 @@ app.get("/api/papers/pdf", async function (req, res) {
 
 const PORT = process.env.PORT || 10000;
 app.listen(PORT, function () {
-  console.log("Astral Forge Proxy STREAMING (6 keys + modes) live on port " + PORT);
+  console.log("Astral Forge Proxy STREAMING (6 keys + modes + Pixabay) live on port " + PORT);
 });
