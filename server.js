@@ -37,10 +37,9 @@ function getMode(mode) {
     return {
       name: "fast",
       maxOutputTokens: 350,
-      temperature: 0.3,
       timeoutMs: 9000,
       thinking: false,
-      thinkingBudget: 0,
+      thinkingLevel: "MINIMAL",
       system: "Be extremely brief and direct. Answer in 1-3 short sentences or bullet points. No fluff.",
     };
   }
@@ -48,20 +47,18 @@ function getMode(mode) {
     return {
       name: "enhanced",
       maxOutputTokens: 4096,
-      temperature: 0.5,
       timeoutMs: 45000,
       thinking: true,
-      thinkingBudget: 1024,
+      thinkingLevel: "HIGH",
       system: "You are Forge AI in Enhanced Research Mode. Provide a thorough, well-researched, structured answer with key facts, reasoning, examples, and valid LaTeX ($...$ and $$...$$) for math.",
     };
   }
   return {
     name: "standard",
     maxOutputTokens: 2048,
-    temperature: 0.4,
     timeoutMs: 25000,
     thinking: false,
-    thinkingBudget: 0,
+    thinkingLevel: "MINIMAL",
     system: "You are Forge AI. Use valid LaTeX ($...$ and $$...$$) for math. Be clear and concise.",
   };
 }
@@ -132,6 +129,19 @@ function buildUserParts(text, images) {
   return parts;
 }
 
+function buildGenerationConfig(cfg, includeThoughts) {
+  const gen = {
+    maxOutputTokens: cfg.maxOutputTokens,
+  };
+  if (cfg.thinkingLevel) {
+    gen.thinkingConfig = {
+      thinkingLevel: cfg.thinkingLevel,
+      includeThoughts: Boolean(includeThoughts),
+    };
+  }
+  return gen;
+}
+
 // ---------- GEMINI NON-STREAM WITH MULTI-KEY FAILOVER ----------
 async function askGemini(prompt, system, images, modeCfg) {
   if (!GEMINI.keys.length) throw new Error("AI_KEY_1..AI_KEY_6 missing in Render Environment");
@@ -140,11 +150,7 @@ async function askGemini(prompt, system, images, modeCfg) {
   const body = {
     systemInstruction: { parts: [{ text: system }] },
     contents: [{ role: "user", parts: buildUserParts(prompt, images) }],
-    generationConfig: {
-      temperature: cfg.temperature,
-      maxOutputTokens: cfg.maxOutputTokens,
-      thinkingConfig: { thinkingBudget: cfg.thinkingBudget },
-    },
+    generationConfig: buildGenerationConfig(cfg, cfg.thinking),
   };
 
   let lastErr = null;
@@ -190,7 +196,6 @@ async function askGemini(prompt, system, images, modeCfg) {
       return { text: text, usage: j.usageMetadata || null };
     } catch (err) {
       lastErr = err;
-      // rotate to next key immediately on error/rate-limit/timeout
     }
   }
   throw lastErr || new Error("All Gemini keys failed");
@@ -229,7 +234,6 @@ app.post("/api/chat", async function (req, res) {
   if (!userText) return res.status(400).json({ ok: false, error: "Empty message" });
 
   const cfg = getMode(b.mode);
-  // mode overrides thinking if not explicitly passed
   const thinking = b.thinking !== undefined ? b.thinking !== false : cfg.thinking;
 
   res.setHeader("Content-Type", "application/x-ndjson; charset=utf-8");
@@ -262,21 +266,13 @@ app.post("/api/chat", async function (req, res) {
   const body = {
     systemInstruction: { parts: [{ text: sysPrompt }] },
     contents: [{ role: "user", parts: buildUserParts(fullPrompt, b.images || []) }],
-    generationConfig: {
-      temperature: cfg.temperature,
-      maxOutputTokens: cfg.maxOutputTokens,
-      thinkingConfig: {
-        includeThoughts: thinking,
-        thinkingBudget: thinking ? cfg.thinkingBudget : 0,
-      },
-    },
+    generationConfig: buildGenerationConfig(cfg, thinking),
   };
 
   let upstream = null;
   let lastErr = null;
   const attempts = GEMINI.keys.length;
 
-  // Try keys until one starts streaming successfully
   for (let a = 0; a < attempts; a++) {
     const key = nextKey();
     try {
