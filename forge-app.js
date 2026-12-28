@@ -1,3 +1,22 @@
+const overlayStack = [];
+function pushOverlayHistory(tag) {
+  if (!overlayStack.length) history.pushState({ forgeOverlay: tag }, '', location.href);
+  overlayStack.push(tag);
+}
+window.addEventListener('popstate', () => {
+  const m = document.getElementById('forgePreviewModal');
+  if (m && !m.classList.contains('hidden')) { m.classList.add('hidden'); return; }
+  const eh = document.getElementById('examHubOverlay');
+  if (eh && !eh.classList.contains('hidden')) { eh.classList.add('hidden'); return; }
+  const cli = document.getElementById('fsCliModal');
+  if (cli && cli.classList.contains('open')) { cli.classList.remove('open'); document.body.classList.remove('cli-open'); return; }
+  const gal = document.getElementById('fsGalModal');
+  if (gal && gal.classList.contains('open')) { gal.classList.remove('open'); return; }
+  const mem = document.getElementById('fsMemModal');
+  if (mem && mem.classList.contains('open')) { mem.classList.remove('open'); return; }
+  const sb = document.getElementById('sidebar');
+  if (sb && sb.classList.contains('open')) { toggleSidebar(false); return; }
+});
 /* Forge App — full clean build */
 const LONG_PASTE_LIMIT = 200;
 let attachments = [];
