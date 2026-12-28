@@ -1,4 +1,4 @@
-/* Astral Forge Proxy — FAST TRUE STREAMING (backtick-free for mobile copy/paste)
+/* Astral Forge Proxy — FAST TRUE STREAMING + 6 GEMINI KEYS + SPEED MODES (backtick-free for mobile copy/paste)
  * Uses Gemini 3.5 Flash Lite (:streamGenerateContent?alt=sse) + Pixabay (IMG_KEY_PIXABAY).
  */
 const express = require("express");
@@ -8,11 +8,63 @@ const app = express();
 app.use(cors());
 app.use(express.json({ limit: "10mb" }));
 
+// ---------- 6 GEMINI KEYS ----------
 const GEMINI = {
   url: "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
   streamUrl: "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:streamGenerateContent?alt=sse",
-  key: process.env.AI_KEY_1 || "",
+  keys: [
+    process.env.AI_KEY_1 || "",
+    process.env.AI_KEY_2 || "",
+    process.env.AI_KEY_3 || "",
+    process.env.AI_KEY_4 || "",
+    process.env.AI_KEY_5 || "",
+    process.env.AI_KEY_6 || "",
+  ].filter(Boolean),
+  index: 0,
 };
+
+function nextKey() {
+  if (!GEMINI.keys.length) return "";
+  const k = GEMINI.keys[GEMINI.index];
+  GEMINI.index = (GEMINI.index + 1) % GEMINI.keys.length;
+  return k;
+}
+
+// ---------- SPEED / QUALITY MODES ----------
+function getMode(mode) {
+  const m = String(mode || "standard").toLowerCase();
+  if (m === "fast") {
+    return {
+      name: "fast",
+      maxOutputTokens: 350,
+      temperature: 0.3,
+      timeoutMs: 9000,
+      thinking: false,
+      thinkingBudget: 0,
+      system: "Be extremely brief and direct. Answer in 1-3 short sentences or bullet points. No fluff.",
+    };
+  }
+  if (m === "enhanced" || m === "research") {
+    return {
+      name: "enhanced",
+      maxOutputTokens: 4096,
+      temperature: 0.5,
+      timeoutMs: 45000,
+      thinking: true,
+      thinkingBudget: 1024,
+      system: "You are Forge AI in Enhanced Research Mode. Provide a thorough, well-researched, structured answer with key facts, reasoning, examples, and valid LaTeX ($...$ and $$...$$) for math.",
+    };
+  }
+  return {
+    name: "standard",
+    maxOutputTokens: 2048,
+    temperature: 0.4,
+    timeoutMs: 25000,
+    thinking: false,
+    thinkingBudget: 0,
+    system: "You are Forge AI. Use valid LaTeX ($...$ and $$...$$) for math. Be clear and concise.",
+  };
+}
 
 const PIXABAY = {
   url: "https://pixabay.com/api/",
@@ -53,7 +105,8 @@ function healthHandler(_req, res) {
     ok: true,
     mode: "STREAMING",
     model: "gemini-3.5-flash-lite",
-    geminiConfigured: Boolean(GEMINI.key),
+    keysLoaded: GEMINI.keys.length,
+    geminiConfigured: GEMINI.keys.length > 0,
     pixabayConfigured: Boolean(PIXABAY.key),
   });
 }
@@ -79,48 +132,68 @@ function buildUserParts(text, images) {
   return parts;
 }
 
-async function askGemini(prompt, system, images) {
-  if (!GEMINI.key) throw new Error("AI_KEY_1 missing in Render Environment");
+// ---------- GEMINI NON-STREAM WITH MULTI-KEY FAILOVER ----------
+async function askGemini(prompt, system, images, modeCfg) {
+  if (!GEMINI.keys.length) throw new Error("AI_KEY_1..AI_KEY_6 missing in Render Environment");
+  const cfg = modeCfg || getMode("standard");
+
   const body = {
     systemInstruction: { parts: [{ text: system }] },
     contents: [{ role: "user", parts: buildUserParts(prompt, images) }],
-    generationConfig: { temperature: 0.4, maxOutputTokens: 2048 },
-  };
-  const r = await fetchT(
-    GEMINI.url,
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-goog-api-key": GEMINI.key,
-      },
-      body: JSON.stringify(body),
+    generationConfig: {
+      temperature: cfg.temperature,
+      maxOutputTokens: cfg.maxOutputTokens,
+      thinkingConfig: { thinkingBudget: cfg.thinkingBudget },
     },
-    30000
-  );
-  const raw = await r.text();
-  let j = {};
-  try { j = JSON.parse(raw); } catch (_e) {}
-  if (!r.ok) {
-    const msg =
-      (j.error && j.error.message) ||
-      j.message ||
-      raw.slice(0, 200) ||
-      "HTTP " + r.status;
-    throw new Error("Gemini HTTP " + r.status + ": " + msg);
+  };
+
+  let lastErr = null;
+  const attempts = GEMINI.keys.length;
+
+  for (let a = 0; a < attempts; a++) {
+    const key = nextKey();
+    try {
+      const r = await fetchT(
+        GEMINI.url,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": key,
+          },
+          body: JSON.stringify(body),
+        },
+        cfg.timeoutMs
+      );
+      const raw = await r.text();
+      let j = {};
+      try { j = JSON.parse(raw); } catch (_e) {}
+      if (!r.ok) {
+        const msg =
+          (j.error && j.error.message) ||
+          j.message ||
+          raw.slice(0, 200) ||
+          "HTTP " + r.status;
+        throw new Error("Gemini HTTP " + r.status + ": " + msg);
+      }
+      const cand = j.candidates && j.candidates[0];
+      const parts = (cand && cand.content && cand.content.parts) || [];
+      const text = parts
+        .map(function (x) { return (x && x.text) || ""; })
+        .filter(function (t) { return t.trim(); })
+        .join("")
+        .trim();
+      if (!text) {
+        const reason = (cand && cand.finishReason) || "unknown";
+        throw new Error("Empty Gemini response (finishReason: " + reason + ")");
+      }
+      return { text: text, usage: j.usageMetadata || null };
+    } catch (err) {
+      lastErr = err;
+      // rotate to next key immediately on error/rate-limit/timeout
+    }
   }
-  const cand = j.candidates && j.candidates[0];
-  const parts = (cand && cand.content && cand.content.parts) || [];
-  const text = parts
-    .map(function (x) { return (x && x.text) || ""; })
-    .filter(function (t) { return t.trim(); })
-    .join("")
-    .trim();
-  if (!text) {
-    const reason = (cand && cand.finishReason) || "unknown";
-    throw new Error("Empty Gemini response (finishReason: " + reason + ")");
-  }
-  return { text: text, usage: j.usageMetadata || null };
+  throw lastErr || new Error("All Gemini keys failed");
 }
 
 // ---------- FAST JSON: /api/ai ----------
@@ -128,14 +201,21 @@ app.post("/api/ai", async function (req, res) {
   const b = req.body || {};
   const userText = b.prompt || b.message || "";
   if (!userText) return res.status(400).json({ ok: false, error: "Empty prompt" });
+
+  const cfg = getMode(b.mode);
   const hist = historyToText(b.history || []);
   const fullPrompt = (hist ? hist + "\n" : "") + userText;
-  const sysPrompt =
-    b.system ||
-    "You are Forge AI. Use valid LaTeX ($...$ and $$...$$) for math. Be clear and concise.";
+  const sysPrompt = b.system || cfg.system;
+
   try {
-    const out = await askGemini(fullPrompt, sysPrompt, b.images || []);
-    res.json({ ok: true, provider: "gemini_1", text: out.text, usage: out.usage });
+    const out = await askGemini(fullPrompt, sysPrompt, b.images || [], cfg);
+    res.json({
+      ok: true,
+      provider: "gemini_pool",
+      mode: cfg.name,
+      text: out.text,
+      usage: out.usage,
+    });
   } catch (e) {
     console.error("[/api/ai error]", e.message);
     res.status(502).json({ ok: false, error: e.message });
@@ -146,8 +226,11 @@ app.post("/api/ai", async function (req, res) {
 app.post("/api/chat", async function (req, res) {
   const b = req.body || {};
   const userText = b.message || b.prompt || "";
-  const thinking = b.thinking !== false;
   if (!userText) return res.status(400).json({ ok: false, error: "Empty message" });
+
+  const cfg = getMode(b.mode);
+  // mode overrides thinking if not explicitly passed
+  const thinking = b.thinking !== undefined ? b.thinking !== false : cfg.thinking;
 
   res.setHeader("Content-Type", "application/x-ndjson; charset=utf-8");
   res.setHeader("Cache-Control", "no-cache, no-transform");
@@ -166,47 +249,71 @@ app.post("/api/chat", async function (req, res) {
     }
   }
 
-  if (!GEMINI.key) {
-    send({ type: "error", text: "AI_KEY_1 missing in Render Environment" });
+  if (!GEMINI.keys.length) {
+    send({ type: "error", text: "AI_KEY_1..AI_KEY_6 missing in Render Environment" });
     send({ type: "done" });
     return res.end();
   }
 
   const hist = historyToText(b.history || []);
-  const sysPrompt =
-    b.system ||
-    "You are Forge AI. Use valid LaTeX ($...$ and $$...$$) for math. Be clear and concise.";
+  const sysPrompt = b.system || cfg.system;
   const fullPrompt = (hist ? hist + "\n" : "") + "User: " + userText;
 
-  // Real thoughts stream directly via part.thought from Gemini thinkingConfig
+  const body = {
+    systemInstruction: { parts: [{ text: sysPrompt }] },
+    contents: [{ role: "user", parts: buildUserParts(fullPrompt, b.images || []) }],
+    generationConfig: {
+      temperature: cfg.temperature,
+      maxOutputTokens: cfg.maxOutputTokens,
+      thinkingConfig: {
+        includeThoughts: thinking,
+        thinkingBudget: thinking ? cfg.thinkingBudget : 0,
+      },
+    },
+  };
+
+  let upstream = null;
+  let lastErr = null;
+  const attempts = GEMINI.keys.length;
+
+  // Try keys until one starts streaming successfully
+  for (let a = 0; a < attempts; a++) {
+    const key = nextKey();
+    try {
+      const r = await fetch(GEMINI.streamUrl, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": key,
+        },
+        body: JSON.stringify(body),
+        signal: ctrl.signal,
+      });
+      if (!r.ok || !r.body) {
+        const raw = await r.text().catch(function () { return ""; });
+        let j = {};
+        try { j = JSON.parse(raw); } catch (_e) {}
+        const msg = (j.error && j.error.message) || raw.slice(0, 200) || "HTTP " + r.status;
+        throw new Error("Gemini HTTP " + r.status + ": " + msg);
+      }
+      upstream = r;
+      break;
+    } catch (err) {
+      lastErr = err;
+      if (closed) break;
+    }
+  }
+
+  if (!upstream) {
+    if (!closed) {
+      console.error("[/api/chat error]", lastErr && lastErr.message);
+      send({ type: "error", text: (lastErr && lastErr.message) || "All Gemini keys failed" });
+      send({ type: "done" });
+    }
+    return res.end();
+  }
 
   try {
-    const upstream = await fetch(GEMINI.streamUrl, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-goog-api-key": GEMINI.key,
-      },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: sysPrompt }] },
-        contents: [{ role: "user", parts: buildUserParts(fullPrompt, b.images || []) }],
-        generationConfig: {
-          temperature: 0.4,
-          maxOutputTokens: 3072,
-          thinkingConfig: { includeThoughts: thinking },
-        },
-      }),
-      signal: ctrl.signal,
-    });
-
-    if (!upstream.ok || !upstream.body) {
-      const raw = await upstream.text().catch(function () { return ""; });
-      let j = {};
-      try { j = JSON.parse(raw); } catch (_e) {}
-      const msg = (j.error && j.error.message) || raw.slice(0, 200) || "HTTP " + upstream.status;
-      throw new Error("Gemini HTTP " + upstream.status + ": " + msg);
-    }
-
     const reader = upstream.body.getReader();
     const decoder = new TextDecoder();
     let buffer = "";
@@ -246,7 +353,7 @@ app.post("/api/chat", async function (req, res) {
     if (!sentAny && !closed) {
       send({ type: "error", text: "Empty response from model" });
     }
-    send({ type: "done", usage: usage, provider: "gemini_1" });
+    send({ type: "done", usage: usage, provider: "gemini_pool", mode: cfg.name });
   } catch (e) {
     if (!closed) {
       console.error("[/api/chat error]", e.message);
@@ -402,5 +509,5 @@ app.get("/api/papers/pdf", async function (req, res) {
 
 const PORT = process.env.PORT || 10000;
 app.listen(PORT, function () {
-  console.log("Astral Forge Proxy STREAMING live on port " + PORT);
+  console.log("Astral Forge Proxy STREAMING (6 keys + modes) live on port " + PORT);
 });
