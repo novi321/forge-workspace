@@ -1,4 +1,4 @@
-/* Forge App — fully debugged (proxy URL, modes, image generation, promptWithFiles fix) */
+/* Forge App — fully debugged (proxy URL, modes, image generation, JSON safety) */
 const LONG_PASTE_LIMIT = 200;
 let attachments = [];
 let docxCount = 1;
@@ -155,10 +155,8 @@ function toggleActivityCard(btn) {
   btn.querySelector('.act-chevron').textContent = collapsed ? '>' : '^';
 }
 
-/* ─── PROXY URL: matches live deployment ─── */
 const FORGE_API_BASE = 'https://forge-app-05b1.onrender.com';
 
-/* ─── MODE MAPPING: UI level → backend mode ─── */
 function modeToBackend(level) {
   switch (String(level || '').toLowerCase()) {
     case 'fast': return 'fast';
@@ -222,7 +220,6 @@ let previewSeq = 1;
 let imgSeq = 1;
 let turnSeq = 1;
 
-/* ─── ACTIVE STREAM STOP CONTROL ─── */
 let activeAbort = null;
 let isGenerating = false;
 
@@ -252,7 +249,6 @@ function onSendOrStop() {
   submitPrompt();
 }
 
-/* ─── COMPOSER + ATTACH MENU ─── */
 function toggleAttachMenu(e) {
   e.stopPropagation();
   document.getElementById('enhanceMenu')?.classList.add('hidden');
@@ -371,7 +367,6 @@ async function handlePickedFiles(fileList, kind) {
   if (arr.length) toast(`Attached ${arr.length} ${kind}${arr.length > 1 ? 's' : ''}`);
 }
 
-/* ─── REAL SITES & FILES STORAGE ─── */
 const SITES_KEY = 'forge_sites_v1';
 let savedSites = [];
 const runtimeDownloaders = new Map();
@@ -434,7 +429,6 @@ function renderSitesList() {
   `).join('');
 }
 
-/* ─── CLEAN FULLSCREEN PREVIEW MODAL ─── */
 function ensurePreviewModal() {
   let m = document.getElementById('forgePreviewModal');
   if (m) return m;
@@ -468,7 +462,6 @@ function closeCleanPreviewModal() {
   if (m) m.classList.add('hidden');
 }
 
-/* ─── PER-CHAT PERSISTENT MEMORY & HISTORY ─── */
 const CHATS_KEY = 'forge_chats_v2';
 let chats = loadChats();
 let activeChatId = chats[0]?.id || createChatObject().id;
@@ -634,7 +627,6 @@ function needsPriorContext(text, history) {
   return text.length < 48;
 }
 
-/* ─── COMPACT THINKING PANEL ─── */
 function createThinkingPanel({ container, label, body, sites }) {
   const el = typeof container === 'string' ? document.querySelector(container) : container;
   const lbl = typeof label === 'string' ? document.querySelector(label) : label;
@@ -720,7 +712,6 @@ function validateHtml(html) {
   return errors;
 }
 
-/* ─── REAL FILE DOWNLOADERS ─── */
 function safeFileSlug(title) {
   return String(title || 'forge-output').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48) || 'forge-output';
 }
@@ -810,7 +801,6 @@ function downloadXlsxFile(title, rows) {
   triggerBlobDownload(new Blob([csv], { type: 'text/csv' }), safeFileSlug(title) + '.csv');
 }
 
-/* ─── SRC VIEWBOX ICON ACTIONS ─── */
 function renderMessageActions(tid) {
   return `
     <div class="msg-actions">
@@ -924,11 +914,9 @@ function openImageFullscreen(imgUrl, titleText) {
   m.querySelector('#fpmDlBtn').onclick = () => downloadImageUrl(imgUrl, titleText || 'forge-image');
 }
 
-/* ─── SSE STREAM CLIENT ─── */
 async function streamForgeAI({ prompt, history = [], images = [], mode = 'Standard', thinking = true, enableSearch = false, signal }, handlers = {}) {
   const backendMode = modeToBackend(mode);
 
-  // 1. Primary: zero-buffer NDJSON /api/chat
   try {
     const res = await fetch(`${FORGE_API_BASE}/api/chat`, {
       method: 'POST',
@@ -991,7 +979,6 @@ async function streamForgeAI({ prompt, history = [], images = [], mode = 'Standa
     throw new Error('empty_ndjson');
   } catch (err) {
     if (err?.name === 'AbortError') throw err;
-    // 2. Fallback: JSON /api/ai
     const res = await fetch(`${FORGE_API_BASE}/api/ai`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -1005,8 +992,22 @@ async function streamForgeAI({ prompt, history = [], images = [], mode = 'Standa
         timeoutMs: 28000
       })
     });
-    const data = await res.json();
-    if (!res.ok || !data.text) throw new Error(data.error || err?.message || 'Request failed');
+
+    const rawText = await res.text();
+    if (!rawText || !rawText.trim()) {
+      throw new Error('Empty response from /api/ai (status ' + res.status + ')');
+    }
+
+    let data;
+    try {
+      data = JSON.parse(rawText);
+    } catch (parseErr) {
+      throw new Error('Invalid JSON from /api/ai: ' + rawText.slice(0, 150));
+    }
+
+    if (!res.ok || !data.text) {
+      throw new Error(data.error || err?.message || 'Request failed');
+    }
     if (data.thoughts) handlers.onThink?.(data.thoughts, data.thoughts);
     if (data.grounding?.sources?.length) handlers.onSearch?.(data.grounding.queries || [], data.grounding.sources || []);
     handlers.onAnswer?.(data.text, data.text);
@@ -1014,7 +1015,6 @@ async function streamForgeAI({ prompt, history = [], images = [], mode = 'Standa
   }
 }
 
-/* ─── FIXED: image request (no more promptWithFiles ReferenceError) ─── */
 async function requestSmartImages(userText, signal) {
   const res = await fetch(`${FORGE_API_BASE}/api/image/smart`, {
     method: 'POST',
@@ -1027,7 +1027,9 @@ async function requestSmartImages(userText, signal) {
       preferStock: true
     })
   });
-  const data = await res.json().catch(() => ({}));
+  const rawText = await res.text();
+  let data = {};
+  try { data = rawText ? JSON.parse(rawText) : {}; } catch {}
   if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
   return data;
 }
@@ -1128,7 +1130,6 @@ async function submitPrompt() {
   turnRegistry.set(tid, { prompt: promptWithFiles, mode: modeUsed, usedContext: useContext, rawText: '', sources: [] });
 
   try {
-    // ─── 1. IMAGES ───
     if (isImage) {
       think.start('Thinking…');
       scroller.scrollTo({ top: scroller.scrollHeight, behavior: 'smooth' });
@@ -1143,14 +1144,16 @@ async function submitPrompt() {
         const u = typeof c === 'string' ? c : (c && (c.url || c.src || c.secure_url));
         pushUnique(u, i === 0 && !result.url);
       });
-      // Pollinations fallback only if server returned zero images
-      while (list.length < 4 && list.length === 0) {
-        const seed = Math.floor(Math.random() * 999999);
-        list.push({
-          url: `https://image.pollinations.ai/prompt/${encodeURIComponent(userText)}?width=768&height=768&seed=${seed}&nologo=true`,
-          best: false
-        });
+
+      if (list.length === 0) {
+        bodyEl.innerHTML = `<div class="forge-reply" style="color:#fca5a5;">No images found. Try a different search term, or check that IMG_KEY_PIXABAY is set correctly.</div>`;
+        const elapsed = think.end('Failed');
+        turnRegistry.set(tid, { prompt: promptWithFiles, rawText: '', elapsed, mode: modeUsed, sources: [] });
+        footerEl.innerHTML = renderMessageActions(tid);
+        footerEl.classList.remove('hidden');
+        return;
       }
+
       const top4 = list.slice(0, 4);
       const safeAlt = escapeHtml(userText).replace(/'/g, '');
       bodyEl.innerHTML = `<div class="img-carousel ${top4.length === 1 ? 'single' : ''}">${top4.map((im, idx) => `
@@ -1177,7 +1180,6 @@ async function submitPrompt() {
       return;
     }
 
-    // ─── 2. LIVE BUILD PREVIEW ───
     if (isBuild) {
       const titleGuess = userText.replace(/^(can you|please|could you)\s+/i, '').slice(0, 42);
       const pid = 'prev_' + (previewSeq++);
@@ -1264,7 +1266,6 @@ Engineering & LaTeX standards:
       return;
     }
 
-    // ─── 3. SLIDES / SHEETS / DOCS / RESEARCH / CHAT ───
     think.start('Thinking…');
     bodyEl.innerHTML = `<div class="forge-reply" style="color:var(--fg-3);">…</div>`;
     const replyEl = bodyEl.querySelector('.forge-reply');
@@ -1357,7 +1358,6 @@ Engineering & LaTeX standards:
 
 setTimeout(() => { renderChatsList(); renderSitesList(); }, 0);
 
-/* AUDIO & VIDEO CALL */
 async function startCall(type) {
   callType = type;
   document.getElementById('callOverlay').classList.remove('hidden');
@@ -1391,12 +1391,11 @@ function endCall() {
   if ('speechSynthesis' in window) window.speechSynthesis.cancel();
 }
 
-/* APK DOWNLOAD */
 function downloadExamHubApk() {
   toast('APK requires Android build — cannot compile signed APK in browser');
 }
 
-/* EXAM HUB PANEL LOADER */
+let examHubLoaded = false;
 function openExamHub(tab) {
   document.getElementById('examHubOverlay').classList.remove('hidden');
   const frame = document.getElementById('examHubFrame');
