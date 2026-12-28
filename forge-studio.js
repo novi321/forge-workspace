@@ -4,6 +4,7 @@
 
   const CFG = {
     proxy: "https://forge-proxy.onrender.com",
+    agentBase: "https://forge-argent.onrender.com",
     storeBase: "https://astral-technologies-default-rtdb.firebaseio.com/forge_workspace",
     mediaName: "iiu9xncx",
     mediaPreset: "novi_uploads",
@@ -265,6 +266,8 @@
               <button data-cmd="serve">serve</button>
               <button data-cmd="lint">lint</button>
               <button data-cmd="fix">fix</button>
+              <button data-cmd="agent">agent</button>
+              <button data-cmd="crew">crew</button>
               <button data-cmd="clear">clear</button>
             </div>
             <div class="fs-cli-input-row">
@@ -475,7 +478,7 @@
     try {
       if (cmd === "clear") { document.getElementById("fsCliOut").innerHTML = ""; return; }
       if (cmd === "help") {
-        cliLog("Commands:\n  ls, cat <file>, touch <file>, rm <file>\n  run               live preview inside CLI\n  serve             open built site in instant live tab\n  python <file.py>  run real Python (WASM)\n  py <code>         run inline Python\n  php <file.php>    run real PHP (WASM)\n  sql <file|query>  run real SQLite (WASM)\n  lint, fix         check bugs / AI auto-fix\n  fetch <url>       fetch live URL\n  ai <task>         AI coding assistant\n  zip, clear", "ok");
+        cliLog("Commands:\n  ls, cat <file>, touch <file>, rm <file>\n  run               live preview inside CLI\n  serve             open built site in instant live tab\n  python <file.py>  run real Python (WASM)\n  py <code>         run inline Python\n  php <file.php>    run real PHP (WASM)\n  sql <file|query>  run real SQLite (WASM)\n  lint, fix         check bugs / AI auto-fix\n  fetch <url>       fetch live URL\n  agent <task>      run 28-tool Forge Agent\n  crew <task>       run 3-agent builder crew\n  ai <task>         quick coding reply\n  zip, clear", "ok");
         return;
       }
       if (cmd === "ls") { cliLog(Object.keys(cliFiles).sort().map((k) => `${k} (${cliFiles[k].length}B)`).join("\n")); return; }
@@ -546,6 +549,45 @@
           runPreview();
           cliLog(`Fixed ${activeFile} (checkpoint saved).`, "ok");
         }
+        return;
+      }
+      if (cmd === "agent") {
+        if (!arg) {
+          cliLog("Checking Forge Agent status...");
+          const hr = await origFetch(`${CFG.agentBase}/health`);
+          const hj = await hr.json().catch(() => ({}));
+          if (!hr.ok || !hj.ok) return cliLog("Forge Agent offline (" + hr.status + ")", "err");
+          cliLog(`Forge Agent ready (28 tools). Usage: agent <task>`, "ok");
+          return;
+        }
+        cliLog("Forge Agent running (may take 10-30s)...", "warn");
+        const r = await origFetch(`${CFG.agentBase}/api/agent`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ prompt: arg, session_id: "forge-cli" }),
+        });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok || !j.ok) return cliLog(j.error || `Agent failed (${r.status})`, "err");
+        (j.events || []).forEach((ev) => {
+          if (ev.type === "tool_call") cliLog(`  → ${ev.data?.name || "tool"}`, "warn");
+        });
+        cliLog(j.answer || "Completed.", "ai");
+        return;
+      }
+      if (cmd === "crew" || cmd === "team") {
+        if (!arg) return cliLog("Usage: crew <build task>", "warn");
+        cliLog("Builder crew running (Architect → Coder → Reviewer)...", "warn");
+        const r = await origFetch(`${CFG.agentBase}/api/team`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ task: arg, session_id: "forge-crew" }),
+        });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok || !j.ok) return cliLog(j.error || `Crew failed (${r.status})`, "err");
+        if (j.plan) cliLog("[Architect]\n" + String(j.plan).slice(0, 1200), "ok");
+        if (j.code) cliLog("[Coder]\n" + String(j.code).slice(0, 3000), "ai");
+        if (j.review) cliLog("[Reviewer]\n" + String(j.review).slice(0, 1500), "ok");
+        if (!j.plan && !j.code && !j.review) cliLog(JSON.stringify(j, null, 2).slice(0, 2500), "ai");
         return;
       }
       if (cmd === "ai") {
