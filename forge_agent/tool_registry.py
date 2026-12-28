@@ -13,6 +13,15 @@ TOOL_TARGETS = {
     "python_eval": "sandbox",
     "check_syntax": "sandbox",
     "git_status_diff": "sandbox",
+    "run_tests": "sandbox",
+    "symbol_outline": "sandbox",
+    "snapshot_file": "sandbox",
+    "undo_edit": "sandbox",
+    "package_zip": "sandbox",
+    "extract_zip": "sandbox",
+    "scaffold_project": "sandbox",
+    "git_checkpoint": "sandbox",
+    "install_deps": "sandbox",
     "http_get": "server",
     "fetch_webpage": "server",
     "web_search": "server",
@@ -163,6 +172,110 @@ TOOL_SCHEMAS = [
             "properties": {
                 "include_diff": {"type": "BOOLEAN", "description": "Include diff text (default false)."},
             },
+        },
+    },
+    {
+        "name": "run_tests",
+        "description": "Auto-detect and run pytest, unittest, or npm test and return pass/fail output.",
+        "parameters": {
+            "type": "OBJECT",
+            "properties": {
+                "command": {"type": "STRING", "description": "Optional custom test command."},
+                "path": {"type": "STRING", "description": "Directory to run tests in (default '.')."},
+                "timeout": {"type": "INTEGER", "description": "Timeout in seconds (default 60)."},
+            },
+        },
+    },
+    {
+        "name": "symbol_outline",
+        "description": "List classes, functions, methods, and line numbers in a Python or JS/TS file.",
+        "parameters": {
+            "type": "OBJECT",
+            "properties": {
+                "path": {"type": "STRING", "description": "Relative file path."},
+            },
+            "required": ["path"],
+        },
+    },
+    {
+        "name": "snapshot_file",
+        "description": "Save a backup snapshot of a file before making risky edits.",
+        "parameters": {
+            "type": "OBJECT",
+            "properties": {
+                "path": {"type": "STRING", "description": "Relative file path to back up."},
+            },
+            "required": ["path"],
+        },
+    },
+    {
+        "name": "undo_edit",
+        "description": "Restore a file from its last saved snapshot backup.",
+        "parameters": {
+            "type": "OBJECT",
+            "properties": {
+                "path": {"type": "STRING", "description": "Relative file path to restore."},
+            },
+            "required": ["path"],
+        },
+    },
+    {
+        "name": "package_zip",
+        "description": "Bundle a workspace directory into a downloadable zip archive.",
+        "parameters": {
+            "type": "OBJECT",
+            "properties": {
+                "source_dir": {"type": "STRING", "description": "Directory to zip (default '.')."},
+                "output_zip": {"type": "STRING", "description": "Output zip filename (default 'project.zip')."},
+            },
+        },
+    },
+    {
+        "name": "extract_zip",
+        "description": "Safely extract a zip archive into a workspace directory.",
+        "parameters": {
+            "type": "OBJECT",
+            "properties": {
+                "zip_path": {"type": "STRING", "description": "Relative path to zip archive."},
+                "dest_dir": {"type": "STRING", "description": "Destination directory (default '.')."},
+            },
+            "required": ["zip_path"],
+        },
+    },
+    {
+        "name": "scaffold_project",
+        "description": "Create a starter multi-file project ('web', 'python_cli', or 'node_api').",
+        "parameters": {
+            "type": "OBJECT",
+            "properties": {
+                "template": {"type": "STRING", "description": "Template name: web, python_cli, or node_api."},
+                "target_dir": {"type": "STRING", "description": "Directory to create files in (default '.')."},
+            },
+            "required": ["template"],
+        },
+    },
+    {
+        "name": "git_checkpoint",
+        "description": "Stage all workspace changes and create a local git commit checkpoint.",
+        "parameters": {
+            "type": "OBJECT",
+            "properties": {
+                "message": {"type": "STRING", "description": "Short commit message."},
+            },
+            "required": ["message"],
+        },
+    },
+    {
+        "name": "install_deps",
+        "description": "Install pip or npm packages with timeout and concise output.",
+        "parameters": {
+            "type": "OBJECT",
+            "properties": {
+                "manager": {"type": "STRING", "description": "'pip' or 'npm'."},
+                "packages": {"type": "STRING", "description": "Space-separated package names."},
+                "timeout": {"type": "INTEGER", "description": "Timeout in seconds (default 90)."},
+            },
+            "required": ["manager", "packages"],
         },
     },
     {
