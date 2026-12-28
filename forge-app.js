@@ -1,4 +1,4 @@
-/* Forge App — fully debugged (proxy = forge-proxy.onrender.com, modes, image generation) */
+/* Forge App — full clean build */
 const LONG_PASTE_LIMIT = 200;
 let attachments = [];
 let docxCount = 1;
@@ -7,6 +7,49 @@ let activeAgent = null;
 let callType = 'audio';
 let callStream = null;
 let ehState = { theme: 'light', font: 15, certs: 3, units: ['SMA 2101 · Calculus II', 'SCS 2104 · Data Structures'], hallTab: 'start', studyTab: 'playground' };
+
+/* ---------- Back-button / history handling ---------- */
+const overlayStack = [];
+function pushOverlayHistory(tag) {
+  if (!overlayStack.length) {
+    history.pushState({ forgeOverlay: tag }, '', location.href);
+  }
+  overlayStack.push(tag);
+}
+function popOverlayHistory(tag) {
+  const idx = overlayStack.lastIndexOf(tag);
+  if (idx >= 0) {
+    overlayStack.splice(idx, 1);
+    if (history.state && history.state.forgeOverlay === tag) {
+      history.back();
+    }
+  }
+}
+window.addEventListener('popstate', () => {
+  // Close topmost overlay when phone back button pressed
+  const m = document.getElementById('forgePreviewModal');
+  if (m && !m.classList.contains('hidden')) {
+    m.classList.add('hidden');
+    return;
+  }
+  const eh = document.getElementById('examHubOverlay');
+  if (eh && !eh.classList.contains('hidden')) {
+    eh.classList.add('hidden');
+    return;
+  }
+  const cli = document.getElementById('fsCliModal');
+  if (cli && cli.classList.contains('open')) {
+    cli.classList.remove('open');
+    document.body.classList.remove('cli-open');
+    return;
+  }
+  const gal = document.getElementById('fsGalModal');
+  if (gal && gal.classList.contains('open')) { gal.classList.remove('open'); return; }
+  const mem = document.getElementById('fsMemModal');
+  if (mem && mem.classList.contains('open')) { mem.classList.remove('open'); return; }
+  const sb = document.getElementById('sidebar');
+  if (sb && sb.classList.contains('open')) { toggleSidebar(false); return; }
+});
 
 function toggleSidebar(open) {
   document.getElementById('sidebar').classList.toggle('open', open);
@@ -17,7 +60,6 @@ function toggleOverflow(e) {
   e.stopPropagation();
   document.getElementById('overflowMenu')?.classList.toggle('hidden');
 }
-
 function hideOverflow() { document.getElementById('overflowMenu')?.classList.add('hidden'); }
 function toggleEnhanceMenu(e) { e.stopPropagation(); document.getElementById('enhanceMenu')?.classList.toggle('hidden'); }
 
@@ -103,11 +145,7 @@ function clearAgent() {
 
 function renderActiveAgent() {
   const row = document.getElementById('activeAgentRow');
-  if (!activeAgent) {
-    row.classList.add('hidden');
-    row.innerHTML = '';
-    return;
-  }
+  if (!activeAgent) { row.classList.add('hidden'); row.innerHTML = ''; return; }
   row.classList.remove('hidden');
   row.innerHTML = `<div class="agent-chip"><span>${activeAgent}</span><button onclick="clearAgent()" title="Remove">×</button></div>`;
 }
@@ -155,7 +193,6 @@ function toggleActivityCard(btn) {
   btn.querySelector('.act-chevron').textContent = collapsed ? '>' : '^';
 }
 
-/* ─── BACKEND URL (your actual forge-proxy deployment) ─── */
 const FORGE_API_BASE = 'https://forge-proxy.onrender.com';
 
 function modeToBackend(level) {
@@ -167,6 +204,7 @@ function modeToBackend(level) {
   }
 }
 
+/* ---------- Markdown + LaTeX + Citations + Code blocks ---------- */
 function formatCleanMarkdown(raw) {
   if (!raw) return '';
   const mathSlots = [];
@@ -180,13 +218,20 @@ function formatCleanMarkdown(raw) {
   t = t.replace(/\\\[([\s\S]+?)\\\]/g, (_, m) => stash(m, true));
   t = t.replace(/\\\((.+?)\\\)/g, (_, m) => stash(m, false));
   t = t.replace(/(?<!\\)\$([^$\n]{1,180}?)(?<!\\)\$/g, (_, m) => stash(m, false));
+
   const codeSlots = [];
   t = t.replace(/```(\w+)?\n?([\s\S]*?)```/g, (_, lang = '', code = '') => {
     const idx = codeSlots.length;
     codeSlots.push({ lang: lang || 'code', code: code.trim() });
     return `@@CODE_${idx}@@`;
   });
+
   t = escapeHtml(t);
+
+  // citations: [text](https://...)
+  t = t.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a class="cite-link" href="$2" target="_blank" rel="noopener">$1</a>');
+  t = t.replace(/(^|\s)(https?:\/\/[^\s<]+)/g, '$1<a class="cite-link" href="$2" target="_blank" rel="noopener">$2</a>');
+
   t = t.replace(/^#{1,6}\s+(.+)$/gm, '<h4 style="margin:10px 0 4px;font-weight:600;">$1</h4>');
   t = t.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
   t = t.replace(/\*([^*\n]+)\*/g, '<em>$1</em>');
@@ -196,6 +241,7 @@ function formatCleanMarkdown(raw) {
   t = t.replace(/^\s*#{1,6}\s*$/gm, '');
   t = t.replace(/(^|\s)\$(\s|$)/g, '$1$2');
   t = t.replace(/\n{2,}/g, '<br><br>').replace(/\n/g, '<br>');
+
   t = t.replace(/@@CODE_(\d+)@@/g, (_, i) => {
     const { lang, code } = codeSlots[Number(i)];
     const cid = 'cb_' + Math.random().toString(36).slice(2, 9);
@@ -255,9 +301,7 @@ function toggleAttachMenu(e) {
   document.getElementById('enhanceMenu')?.classList.add('hidden');
   document.getElementById('attachMenu')?.classList.toggle('hidden');
 }
-function hideAttachMenu() {
-  document.getElementById('attachMenu')?.classList.add('hidden');
-}
+function hideAttachMenu() { document.getElementById('attachMenu')?.classList.add('hidden'); }
 document.addEventListener('click', () => hideAttachMenu());
 
 async function handlePickedFiles(fileList, kind) {
@@ -273,7 +317,7 @@ async function handlePickedFiles(fileList, kind) {
       mimeType: f.type || (isImg ? 'image/jpeg' : 'text/plain'),
       size: f.size,
       lines: Math.max(1, Math.round(f.size / 1024)) + ' KB',
-      thumbUrl: isImg ? URL.createObjectURL(f) : null,
+      thumbUrl: isImg ? URL.createObjectURL(f) : null, // blob URL preview
       content: '',
       imageBase64: ''
     };
@@ -289,8 +333,7 @@ async function handlePickedFiles(fileList, kind) {
             const cw = Math.max(1, Math.round(bmp.width * scale));
             const ch = Math.max(1, Math.round(bmp.height * scale));
             const cv = document.createElement('canvas');
-            cv.width = cw;
-            cv.height = ch;
+            cv.width = cw; cv.height = ch;
             cv.getContext('2d').drawImage(bmp, 0, 0, cw, ch);
             const dataUrl = cv.toDataURL('image/jpeg', 0.78);
             mime = 'image/jpeg';
@@ -317,10 +360,7 @@ async function handlePickedFiles(fileList, kind) {
           r.readAsDataURL(f);
         });
         const b64 = String(dataUrl).split(',')[1] || '';
-        if (b64) {
-          item.mimeType = 'application/pdf';
-          item.imageBase64 = b64;
-        }
+        if (b64) { item.mimeType = 'application/pdf'; item.imageBase64 = b64; }
       } else if (lowerName.endsWith('.docx') && window.JSZip) {
         const zip = await window.JSZip.loadAsync(f);
         const docXml = await zip.file('word/document.xml')?.async('string');
@@ -368,6 +408,7 @@ async function handlePickedFiles(fileList, kind) {
   if (arr.length) toast(`Attached ${arr.length} ${kind}${arr.length > 1 ? 's' : ''}`);
 }
 
+/* ---------- Sites & Files ---------- */
 const SITES_KEY = 'forge_sites_v1';
 let savedSites = [];
 const runtimeDownloaders = new Map();
@@ -430,6 +471,7 @@ function renderSitesList() {
   `).join('');
 }
 
+/* ---------- Preview modal (back-button closes it) ---------- */
 function ensurePreviewModal() {
   let m = document.getElementById('forgePreviewModal');
   if (m) return m;
@@ -443,7 +485,7 @@ function ensurePreviewModal() {
       <span id="fpmTitle" style="font-weight:600;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Preview</span>
       <button class="pill-btn" id="fpmDlBtn">Download</button>
     </header>
-    <iframe id="fpmFrame" sandbox="allow-scripts allow-forms allow-modals" style="flex:1;width:100%;border:none;background:#fff;"></iframe>
+    <iframe id="fpmFrame" sandbox="allow-scripts allow-forms allow-modals allow-popups" style="flex:1;width:100%;border:none;background:#fff;"></iframe>
   `;
   document.body.appendChild(m);
   return m;
@@ -463,6 +505,7 @@ function closeCleanPreviewModal() {
   if (m) m.classList.add('hidden');
 }
 
+/* ---------- Chats ---------- */
 const CHATS_KEY = 'forge_chats_v2';
 let chats = loadChats();
 let activeChatId = chats[0]?.id || createChatObject().id;
@@ -472,7 +515,6 @@ const selectedChatIds = new Set();
 function createChatObject(title = 'New chat') {
   return { id: 'chat_' + Date.now() + '_' + Math.floor(Math.random() * 1000), title, updatedAt: Date.now(), messages: [] };
 }
-
 function loadChats() {
   try {
     const raw = JSON.parse(localStorage.getItem(CHATS_KEY) || '[]');
@@ -480,18 +522,15 @@ function loadChats() {
   } catch {}
   return [createChatObject('New chat')];
 }
-
 function saveChats() {
   try { localStorage.setItem(CHATS_KEY, JSON.stringify(chats.slice(0, 40))); } catch {}
   renderChatsList();
 }
-
 function getActiveChat() {
   let c = chats.find(x => x.id === activeChatId);
   if (!c) { c = createChatObject('New chat'); chats.unshift(c); activeChatId = c.id; }
   return c;
 }
-
 function newChatTab() {
   const c = createChatObject('New chat');
   chats.unshift(c);
@@ -502,7 +541,6 @@ function newChatTab() {
   saveChats();
   toast('New chat');
 }
-
 function clearAllChats() {
   chats = [createChatObject('New chat')];
   activeChatId = chats[0].id;
@@ -517,7 +555,6 @@ function clearAllChats() {
   saveChats();
   toast('All chats cleared');
 }
-
 function openSavedChat(id) {
   const c = chats.find(x => x.id === id);
   if (!c) return;
@@ -540,7 +577,6 @@ function openSavedChat(id) {
   }
   switchNav('home');
 }
-
 function toggleChatSelectMode() {
   chatSelectMode = !chatSelectMode;
   selectedChatIds.clear();
@@ -551,17 +587,14 @@ function toggleChatSelectMode() {
   updateDeleteBtnCount();
   renderChatsList();
 }
-
 function toggleChatSelection(id, checked) {
   if (checked) selectedChatIds.add(id); else selectedChatIds.delete(id);
   updateDeleteBtnCount();
 }
-
 function updateDeleteBtnCount() {
   const delBtn = document.getElementById('chatDeleteSelectedBtn');
   if (delBtn) delBtn.textContent = `Delete (${selectedChatIds.size})`;
 }
-
 function deleteSingleChat(id, ev) {
   if (ev) ev.stopPropagation();
   chats = chats.filter(c => c.id !== id);
@@ -574,7 +607,6 @@ function deleteSingleChat(id, ev) {
   saveChats();
   toast('Deleted');
 }
-
 function deleteSelectedChats() {
   if (!selectedChatIds.size) return;
   const count = selectedChatIds.size;
@@ -594,7 +626,6 @@ function deleteSelectedChats() {
   saveChats();
   toast(`Deleted ${count}`);
 }
-
 function renderChatsList() {
   const el = document.getElementById('chatsList');
   if (!el) return;
@@ -633,22 +664,16 @@ function createThinkingPanel({ container, label, body, sites }) {
   const lbl = typeof label === 'string' ? document.querySelector(label) : label;
   const bod = typeof body === 'string' ? document.querySelector(body) : body;
   const sitesEl = typeof sites === 'string' ? document.querySelector(sites) : sites;
-
   let userToggled = false;
   let streaming = false;
   let started = Date.now();
   let timer = null;
-
   el.addEventListener('toggle', () => { if (!streaming) userToggled = true; });
-
   return {
     start(initialLabel = 'Thinking…') {
-      userToggled = false;
-      streaming = true;
-      started = Date.now();
+      userToggled = false; streaming = true; started = Date.now();
       bod.textContent = '';
-      el.hidden = false;
-      el.open = false;
+      el.hidden = false; el.open = false;
       el.classList.add('streaming');
       lbl.textContent = initialLabel;
       timer = setInterval(() => {
@@ -669,8 +694,7 @@ function createThinkingPanel({ container, label, body, sites }) {
       sitesEl.innerHTML = sHtml;
     },
     end(doneLabel) {
-      streaming = false;
-      clearInterval(timer);
+      streaming = false; clearInterval(timer);
       const s = ((Date.now() - started) / 1000).toFixed(1) + 's';
       el.classList.remove('streaming');
       if (!userToggled) el.open = false;
@@ -862,38 +886,25 @@ function openGeneratedPreview(id) {
   if (!item) return;
   openCleanPreviewModal(item.title, item.html);
 }
-
 function downloadGeneratedHtml(id) {
   const item = builtPreviews.get(id);
   if (!item) return;
   triggerBlobDownload(new Blob([item.html], { type: 'text/html;charset=utf-8' }), safeFileSlug(item.title) + '.html');
   toast('Downloaded HTML');
 }
-
 async function downloadAppZip(id) {
   const item = builtPreviews.get(id);
   if (!item || !item.html) { toast('No app ready to zip'); return; }
   const slug = safeFileSlug(item.title);
-  if (!window.JSZip) {
-    downloadGeneratedHtml(id);
-    return;
-  }
+  if (!window.JSZip) { downloadGeneratedHtml(id); return; }
   try {
     const zip = new window.JSZip();
     zip.file('index.html', item.html);
-    zip.file('README.md', `# ${item.title}\n\nGenerated by Forge AI.\nOpen \`index.html\` in any browser or deploy directly to Render/Netlify/GitHub Pages.\n`);
-    zip.file('manifest.json', JSON.stringify({
-      name: item.title,
-      short_name: slug.slice(0, 12),
-      start_url: './index.html',
-      display: 'standalone',
-      background_color: '#101012',
-      theme_color: '#101012'
-    }, null, 2));
+    zip.file('README.md', `# ${item.title}\n\nGenerated by Forge AI.\n`);
     const blob = await zip.generateAsync({ type: 'blob' });
     triggerBlobDownload(blob, `${slug}.zip`);
     toast(`Downloaded ${slug}.zip`);
-  } catch (err) {
+  } catch {
     toast('ZIP failed — downloaded HTML instead');
     downloadGeneratedHtml(id);
   }
@@ -915,22 +926,15 @@ function openImageFullscreen(imgUrl, titleText) {
   m.querySelector('#fpmDlBtn').onclick = () => downloadImageUrl(imgUrl, titleText || 'forge-image');
 }
 
+/* ---------- Streaming ---------- */
 async function streamForgeAI({ prompt, history = [], images = [], mode = 'Standard', thinking = true, enableSearch = false, signal }, handlers = {}) {
   const backendMode = modeToBackend(mode);
-
   try {
     const res = await fetch(`${FORGE_API_BASE}/api/chat`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       signal,
-      body: JSON.stringify({
-        message: prompt,
-        history,
-        images,
-        mode: backendMode,
-        thinking,
-        enableSearch
-      })
+      body: JSON.stringify({ message: prompt, history, images, mode: backendMode, thinking, enableSearch })
     });
     if (!res.ok || !res.body) throw new Error('ndjson_unavailable');
     const ctype = res.headers.get('content-type') || '';
@@ -938,13 +942,7 @@ async function streamForgeAI({ prompt, history = [], images = [], mode = 'Standa
 
     const reader = res.body.getReader();
     const decoder = new TextDecoder();
-    let buffer = '';
-    let answerText = '';
-    let thinkText = '';
-    let usage = null;
-    let queries = [];
-    let sources = [];
-    let streamErr = null;
+    let buffer = '', answerText = '', thinkText = '', usage = null, queries = [], sources = [], streamErr = null;
 
     while (true) {
       const { done, value } = await reader.read();
@@ -956,23 +954,11 @@ async function streamForgeAI({ prompt, history = [], images = [], mode = 'Standa
         if (!line.trim()) continue;
         let msg;
         try { msg = JSON.parse(line); } catch { continue; }
-        if (msg.type === 'thinking' && msg.text) {
-          thinkText += msg.text;
-          handlers.onThink?.(msg.text, thinkText);
-        } else if (msg.type === 'answer' && msg.text) {
-          answerText += msg.text;
-          handlers.onAnswer?.(msg.text, answerText);
-        } else if (msg.type === 'search') {
-          queries = msg.queries || queries;
-          sources = msg.sources || sources;
-          handlers.onSearch?.(queries, sources);
-        } else if (msg.type === 'done') {
-          if (msg.usage) usage = msg.usage;
-          if (msg.queries) queries = msg.queries;
-          if (msg.sources) sources = msg.sources;
-        } else if (msg.type === 'error') {
-          streamErr = msg.text || msg.error || 'Stream error';
-        }
+        if (msg.type === 'thinking' && msg.text) { thinkText += msg.text; handlers.onThink?.(msg.text, thinkText); }
+        else if (msg.type === 'answer' && msg.text) { answerText += msg.text; handlers.onAnswer?.(msg.text, answerText); }
+        else if (msg.type === 'search') { queries = msg.queries || queries; sources = msg.sources || sources; handlers.onSearch?.(queries, sources); }
+        else if (msg.type === 'done') { if (msg.usage) usage = msg.usage; if (msg.queries) queries = msg.queries; if (msg.sources) sources = msg.sources; }
+        else if (msg.type === 'error') { streamErr = msg.text || msg.error || 'Stream error'; }
       }
     }
     if (streamErr && !answerText) throw new Error(streamErr);
@@ -984,35 +970,16 @@ async function streamForgeAI({ prompt, history = [], images = [], mode = 'Standa
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       signal,
-      body: JSON.stringify({
-        prompt,
-        history,
-        images,
-        mode: backendMode,
-        enableSearch,
-        timeoutMs: 28000
-      })
+      body: JSON.stringify({ prompt, history, images, mode: backendMode, enableSearch, timeoutMs: 28000 })
     });
-
     const rawText = await res.text();
-    if (!rawText || !rawText.trim()) {
-      throw new Error('Empty response from /api/ai (status ' + res.status + ')');
-    }
-
+    if (!rawText || !rawText.trim()) throw new Error('Empty response from /api/ai (status ' + res.status + ')');
     let data;
-    try {
-      data = JSON.parse(rawText);
-    } catch (parseErr) {
-      throw new Error('Invalid JSON from /api/ai: ' + rawText.slice(0, 150));
-    }
-
-    if (!res.ok || !data.text) {
-      throw new Error(data.error || err?.message || 'Request failed');
-    }
+    try { data = JSON.parse(rawText); } catch { throw new Error('Invalid JSON from /api/ai: ' + rawText.slice(0, 150)); }
+    if (!res.ok || !data.text) throw new Error(data.error || err?.message || 'Request failed');
     if (data.thoughts) handlers.onThink?.(data.thoughts, data.thoughts);
-    if (data.grounding?.sources?.length) handlers.onSearch?.(data.grounding.queries || [], data.grounding.sources || []);
     handlers.onAnswer?.(data.text, data.text);
-    return { text: data.text, thoughts: data.thoughts || '', usage: data.usage || null, queries: data.grounding?.queries || [], sources: data.grounding?.sources || [] };
+    return { text: data.text, thoughts: data.thoughts || '', usage: data.usage || null, queries: [], sources: [] };
   }
 }
 
@@ -1021,12 +988,7 @@ async function requestSmartImages(userText, signal) {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     signal,
-    body: JSON.stringify({
-      prompt: userText,
-      message: userText,
-      query: userText,
-      preferStock: true
-    })
+    body: JSON.stringify({ prompt: userText, message: userText, query: userText, preferStock: true })
   });
   const rawText = await res.text();
   let data = {};
@@ -1051,6 +1013,7 @@ function createTurnDom(agentChipHtml, attachedHtml, userText, tid) {
   return turn;
 }
 
+/* ---------- Submit ---------- */
 async function submitPrompt() {
   const inp = document.getElementById('promptInput');
   const text = inp.value.trim();
@@ -1076,6 +1039,7 @@ async function submitPrompt() {
     .filter(a => a.imageBase64)
     .slice(0, 3)
     .map(a => ({ mimeType: a.mimeType || 'image/jpeg', data: a.imageBase64, name: a.name }));
+
   const attachmentContext = pendingAttachments.map(a => {
     if (a.content && typeof a.content === 'string') {
       return `\n\n--- Attached file: ${a.name} (${a.kind || 'FILE'}) ---\n${a.content.slice(0, 18000)}\n--- End of ${a.name} ---`;
@@ -1083,6 +1047,7 @@ async function submitPrompt() {
     if (a.imageBase64) return `\n\n[Attached image: ${a.name}]`;
     return `\n\n[Attached file: ${a.name} (${a.kind || 'FILE'})]`;
   }).join('');
+
   const userText = text || 'Analyze attached files';
   const promptWithFiles = attachmentContext ? (userText + attachmentContext) : userText;
   const scroller = document.getElementById('scrollArea');
@@ -1131,14 +1096,13 @@ async function submitPrompt() {
   turnRegistry.set(tid, { prompt: promptWithFiles, mode: modeUsed, usedContext: useContext, rawText: '', sources: [] });
 
   try {
+    /* ---------- IMAGE ---------- */
     if (isImage) {
-      think.start('Thinking…');
+      think.start('Finding image…');
       scroller.scrollTo({ top: scroller.scrollHeight, behavior: 'smooth' });
       const result = await requestSmartImages(userText, signal);
       const list = [];
-      const pushUnique = (u, best) => {
-        if (u && !list.some(x => x.url === u)) list.push({ url: u, best: Boolean(best) });
-      };
+      const pushUnique = (u, best) => { if (u && !list.some(x => x.url === u)) list.push({ url: u, best: Boolean(best) }); };
       if (result.url) pushUnique(result.url, true);
       const pool = result.images || result.candidates || [];
       pool.forEach((c, i) => {
@@ -1146,7 +1110,7 @@ async function submitPrompt() {
         pushUnique(u, i === 0 && !result.url);
       });
 
-      if (list.length === 0) {
+      if (!list.length) {
         bodyEl.innerHTML = `<div class="forge-reply" style="color:#fca5a5;">No images found. Try a different search term, or check that IMG_KEY_PIXABAY is set correctly.</div>`;
         const elapsed = think.end('Failed');
         turnRegistry.set(tid, { prompt: promptWithFiles, rawText: '', elapsed, mode: modeUsed, sources: [] });
@@ -1166,12 +1130,19 @@ async function submitPrompt() {
           </button>
         </div>
       `).join('')}</div>`;
-      const elapsed = think.end('Thought');
+
+      if (result.verification) {
+        const v = result.verification;
+        bodyEl.insertAdjacentHTML('beforeend',
+          `<div style="font-size:11px;color:${v.match ? '#34d399' : '#fbbf24'};margin-top:6px;">${v.match ? '✓ Verified match' : '⚠ Best effort'} · score ${Math.round((v.score || 0) * 100)}%${v.reason ? ' · ' + escapeHtml(v.reason) : ''}</div>`
+        );
+      }
+
+      const elapsed = think.end('Done');
       turnRegistry.set(tid, {
         prompt: promptWithFiles,
         rawText: top4.map(x => x.url).join('\n'),
-        elapsed,
-        mode: modeUsed,
+        elapsed, mode: modeUsed,
         sources: result.pageURL ? [{ title: 'Source', url: result.pageURL, domain: 'source' }] : []
       });
       footerEl.innerHTML = renderMessageActions(tid);
@@ -1181,11 +1152,12 @@ async function submitPrompt() {
       return;
     }
 
+    /* ---------- DUAL-DIRECTION HTML BUILD PREVIEW ---------- */
     if (isBuild) {
       const titleGuess = userText.replace(/^(can you|please|could you)\s+/i, '').slice(0, 42);
       const pid = 'prev_' + (previewSeq++);
       builtPreviews.set(pid, { title: titleGuess, html: '' });
-      think.start('Thinking…');
+      think.start('Building…');
 
       bodyEl.innerHTML = `
         <div class="inline-preview-card" data-pid="${pid}">
@@ -1194,55 +1166,67 @@ async function submitPrompt() {
             <div style="display:flex;gap:5px;align-items:center;">
               <button class="pill-btn pv-tab active" data-mode="preview" onclick="togglePreviewPane('${pid}','preview')">Preview</button>
               <button class="pill-btn pv-tab" data-mode="code" onclick="togglePreviewPane('${pid}','code')">Code</button>
-              <button class="pill-btn" onclick="downloadAppZip('${pid}')" title="Download app as ZIP">ZIP</button>
+              <button class="pill-btn" onclick="downloadAppZip('${pid}')">ZIP</button>
               <button class="msg-icon-btn" title="Download HTML" onclick="downloadGeneratedHtml('${pid}')"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>
               <button class="pill-btn white" onclick="openGeneratedPreview('${pid}')">Open</button>
             </div>
           </div>
-          <iframe sandbox="allow-scripts allow-forms allow-modals" style="width:100%;height:340px;border:none;background:#0f172a;display:block;"></iframe>
+          <div class="ip-stage">
+            <iframe sandbox="allow-scripts allow-forms allow-modals allow-popups"></iframe>
+            <div class="build-stream-text"></div>
+            <div class="build-scanline"></div>
+          </div>
           <pre class="live-code-pane hidden"></pre>
         </div>
       `;
       const iframe = bodyEl.querySelector('iframe');
       const codePane = bodyEl.querySelector('.live-code-pane');
+      const streamText = bodyEl.querySelector('.build-stream-text');
+      const scanline = bodyEl.querySelector('.build-scanline');
       scroller.scrollTo({ top: scroller.scrollHeight, behavior: 'smooth' });
 
-      const buildPrompt = `${chosenAgent ? '[Agent: ' + chosenAgent + ']\n' : ''}Build a production-level, polished, mobile-first, responsive single-file HTML/CSS/JS application for: "${userText}".
-Engineering & LaTeX standards:
-- Use semantic HTML5, clean CSS custom properties, smooth transitions, accessible contrast, and clean vanilla JS state with zero placeholders or dead buttons.
-- Whenever any math, science, or formula appears, include MathJax 3 (https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js) with proper $...$, $$...$$, \\(...\\), \\[...\\] delimiters and auto-typeset dynamic DOM updates via MathJax.typesetPromise(). Never leave raw LaTeX or orphan $ signs.
+      const buildPrompt = `${chosenAgent ? '[Agent: ' + chosenAgent + ']\n' : ''}Build a production-level, polished, mobile-first single-file HTML/CSS/JS app for: "${userText}".
+- Semantic HTML5, inline CSS+JS, accessible, no placeholders, no dead buttons.
+- Include MathJax 3 (https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js) if any math/formula appears; use $...$, $$...$$, \\(...\\), \\[...\\] and MathJax.typesetPromise() for dynamic DOM.
 - Return ONE complete self-contained HTML document inside a single \`\`\`html code block.`;
 
-      let lastPaint = 0;
-      let lastLen = 0;
-      const result = await streamForgeAI({ prompt: buildPrompt, history: historyForCall, mode: modeUsed, thinking: true, signal }, {
-        onThink: (d) => think.append(d),
-        onAnswer: (_d, full) => {
-          const partial = extractGeneratedHtml(full, true);
-          if (!partial) return;
-          codePane.textContent = partial;
-          codePane.scrollTop = codePane.scrollHeight;
-          const now = Date.now();
-          if (now - lastPaint > 700 && partial.length - lastLen > 60) {
-            lastPaint = now;
-            lastLen = partial.length;
-            builtPreviews.set(pid, { title: titleGuess, html: partial });
-            iframe.srcdoc = partial;
+      let lastPaint = 0, lastLen = 0;
+      const result = await streamForgeAI(
+        { prompt: buildPrompt, history: historyForCall, images: attachedImages, mode: modeUsed, thinking: true, signal },
+        {
+          onThink: (d) => think.append(d),
+          onAnswer: (_d, full) => {
+            const partial = extractGeneratedHtml(full, true);
+            if (!partial) return;
+            codePane.textContent = partial;
+            codePane.scrollTop = codePane.scrollHeight;
+
+            const topHalf = partial.slice(0, Math.ceil(partial.length * 0.7));
+            const bottomHalf = partial.slice(Math.floor(partial.length * 0.3));
+            streamText.textContent = topHalf + '\n...\n' + bottomHalf.slice(-400);
+
+            const now = Date.now();
+            if (now - lastPaint > 500 && partial.length - lastLen > 40) {
+              lastPaint = now; lastLen = partial.length;
+              builtPreviews.set(pid, { title: titleGuess, html: partial });
+              iframe.srcdoc = partial;
+              const ratio = Math.min(1, partial.length / 3000);
+              const clip = Math.max(0, 50 - ratio * 50);
+              iframe.style.clipPath = `inset(${clip}% 0 ${clip}% 0)`;
+            }
           }
         }
-      });
+      );
 
       let finalHtml = extractGeneratedHtml(result.text, true) || '';
       if (finalHtml) {
         const errors = validateHtml(finalHtml);
         if (errors.length) {
-          think.append(`\nFixing ${errors.length} issue(s)…`);
+          think.append(`\nAuto-fixing ${errors.length} issue(s)…`);
           try {
             const fixRes = await streamForgeAI({
               prompt: `Fix these HTML/JS errors and return ONLY the fixed HTML inside one \`\`\`html code block:\n${errors.join('; ')}\n\n${finalHtml}`,
-              mode: 'Fast',
-              thinking: false,
-              signal
+              mode: 'Fast', thinking: false, signal
             });
             finalHtml = extractGeneratedHtml(fixRes.text, false) || finalHtml;
           } catch {}
@@ -1250,16 +1234,22 @@ Engineering & LaTeX standards:
         builtPreviews.set(pid, { title: titleGuess, html: finalHtml });
         codePane.textContent = finalHtml;
         iframe.srcdoc = finalHtml;
+        iframe.style.clipPath = 'inset(0 0 0 0)';
+        streamText.remove();
+        scanline.remove();
         addFileRecord(titleGuess, wantsZip ? 'ZIP' : 'HTML', () => wantsZip ? downloadAppZip(pid) : downloadGeneratedHtml(pid), finalHtml);
-        if (wantsZip) {
-          bodyEl.insertAdjacentHTML('beforeend', `<div class="file-card"><div style="display:flex;align-items:center;gap:10px;"><span class="file-badge" style="background:rgba(168,85,247,0.16);color:#d8b4fe;">ZIP</span><span style="font-weight:600;font-size:13px;">${escapeHtml(safeFileSlug(titleGuess))}.zip</span></div><button class="pill-btn white" onclick="downloadAppZip('${pid}')">Download ZIP</button></div>`);
-        }
       } else {
         bodyEl.innerHTML = `<div class="forge-reply">${formatCleanMarkdown(result.text)}</div>`;
         await typesetNode(bodyEl);
       }
-      const elapsed = think.end('Thought');
-      turnRegistry.set(tid, { prompt: promptWithFiles, rawText: finalHtml || result.text, html: finalHtml || null, elapsed, mode: modeUsed, usage: result.usage, sources: result.sources || [] });
+
+      const elapsed = think.end('Built');
+      turnRegistry.set(tid, {
+        prompt: promptWithFiles,
+        rawText: finalHtml || result.text,
+        html: finalHtml || null,
+        elapsed, mode: modeUsed, usage: result.usage, sources: result.sources || []
+      });
       footerEl.innerHTML = renderMessageActions(tid);
       footerEl.classList.remove('hidden');
       chat.messages.push({ role: 'assistant', text: finalHtml ? `Built "${titleGuess}"` : result.text });
@@ -1267,14 +1257,15 @@ Engineering & LaTeX standards:
       return;
     }
 
+    /* ---------- SLIDES / SHEETS / DOCS / RESEARCH / CHAT ---------- */
     think.start('Thinking…');
     bodyEl.innerHTML = `<div class="forge-reply" style="color:var(--fg-3);">…</div>`;
     const replyEl = bodyEl.querySelector('.forge-reply');
 
-    let finalPrompt = userText;
-    if (isSlides) finalPrompt = `Create a complete presentation for: "${userText}". Respond ONLY with valid JSON: {"title":"...","slides":[{"title":"...","bullets":["...","...","..."]}]} (5-7 slides).`;
-    else if (isSheets) finalPrompt = `Create a structured spreadsheet for: "${userText}". Respond ONLY with valid JSON: {"title":"...","rows":[["Col1","Col2",...],["v1","v2",...]]} (6-12 rows).`;
-    else if (isResearch) finalPrompt = `Write a thorough, complete long-form research essay on: "${userText}" with headings, evidence, and conclusion.`;
+    let finalPrompt = promptWithFiles; // attachments always included
+    if (isSlides) finalPrompt = `Create a complete presentation for: "${userText}". Respond ONLY with valid JSON: {"title":"...","slides":[{"title":"...","bullets":["...","..."]}]} (5-7 slides).`;
+    else if (isSheets) finalPrompt = `Create a structured spreadsheet for: "${userText}". Respond ONLY with valid JSON: {"title":"...","rows":[["Col1","Col2"],["v1","v2"]]} (6-12 rows).`;
+    else if (isResearch) finalPrompt = `Write a thorough, complete long-form research essay on: "${userText}" with headings, evidence, markdown citation links [Source](https://...), and conclusion.`;
     else if (isDocs) finalPrompt = `Write a complete, polished document for: "${userText}" with clean headings and full detail.`;
 
     scroller.scrollTo({ top: scroller.scrollHeight, behavior: 'smooth' });
@@ -1282,6 +1273,7 @@ Engineering & LaTeX standards:
     const result = await streamForgeAI({
       prompt: finalPrompt,
       history: historyForCall,
+      images: attachedImages,
       mode: isResearch || isDocs ? 'Enhanced' : modeUsed,
       thinking: true,
       enableSearch: isResearch,
@@ -1336,7 +1328,7 @@ Engineering & LaTeX standards:
     }
 
     if (extraFileHtml) bodyEl.insertAdjacentHTML('beforeend', extraFileHtml);
-    const elapsed = think.end('Thought');
+    const elapsed = think.end('Done');
     turnRegistry.set(tid, { prompt: promptWithFiles, rawText: result.text, elapsed, mode: modeUsed, usage: result.usage, sources: result.sources || [] });
     footerEl.innerHTML = renderMessageActions(tid);
     footerEl.classList.remove('hidden');
@@ -1344,9 +1336,8 @@ Engineering & LaTeX standards:
     chat.updatedAt = Date.now();
     saveChats();
   } catch (err) {
-    if (err?.name === 'AbortError') {
-      think.end('Stopped');
-    } else {
+    if (err?.name === 'AbortError') think.end('Stopped');
+    else {
       bodyEl.innerHTML = `<div class="forge-reply" style="color:#fca5a5;">${escapeHtml(String(err?.message || err))}</div>`;
       think.end('Failed');
     }
@@ -1370,14 +1361,10 @@ async function startCall(type) {
       callStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
       document.getElementById('callVideo').srcObject = callStream;
       document.getElementById('videoFallback').classList.add('hidden');
-    } catch {
-      document.getElementById('videoFallback').classList.remove('hidden');
-    }
+    } catch { document.getElementById('videoFallback').classList.remove('hidden'); }
   }
 }
-
 function switchCallType() { startCall(callType === 'audio' ? 'video' : 'audio'); }
-
 function forgeVoiceReply(text) {
   document.getElementById('callCaption').textContent = `"${text}"`;
   if ('speechSynthesis' in window) {
@@ -1385,16 +1372,12 @@ function forgeVoiceReply(text) {
     window.speechSynthesis.speak(new SpeechSynthesisUtterance(text));
   }
 }
-
 function endCall() {
   document.getElementById('callOverlay').classList.add('hidden');
   if (callStream) { callStream.getTracks().forEach(t => t.stop()); callStream = null; }
   if ('speechSynthesis' in window) window.speechSynthesis.cancel();
 }
-
-function downloadExamHubApk() {
-  toast('APK requires Android build — cannot compile signed APK in browser');
-}
+function downloadExamHubApk() { toast('APK requires Android build — cannot compile signed APK in browser'); }
 
 let examHubLoaded = false;
 function openExamHub(tab) {
@@ -1407,15 +1390,11 @@ function openExamHub(tab) {
   }
   if (tab) toast(`Exam Hub · ${tab}`);
 }
-
-function closeExamHub() {
-  document.getElementById('examHubOverlay').classList.add('hidden');
-}
+function closeExamHub() { document.getElementById('examHubOverlay').classList.add('hidden'); }
 
 function escapeHtml(s) {
   return String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
 }
-
 let toastTimer;
 function toast(msg) {
   const el = document.getElementById('toast');
