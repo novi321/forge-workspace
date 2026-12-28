@@ -1,6 +1,6 @@
-/* Astral Forge Proxy — CLEAN TESTING MODE (backtick-free for safe mobile copy/paste)
- * 1 Gemini key (AI_KEY_1) + Pixabay (IMG_KEY_PIXABAY).
- * Uses Node built-in fetch (no node-fetch) and no express.static(".").
+
+/* Astral Forge Proxy — FAST TRUE STREAMING (backtick-free for mobile copy/paste)
+ * Uses Gemini 3.5 Flash Lite (:streamGenerateContent?alt=sse) + Pixabay (IMG_KEY_PIXABAY).
  */
 const express = require("express");
 const cors = require("cors");
@@ -11,6 +11,7 @@ app.use(express.json({ limit: "2mb" }));
 
 const GEMINI = {
   url: "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+  streamUrl: "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:streamGenerateContent?alt=sse",
   key: process.env.AI_KEY_1 || "",
 };
 
@@ -23,7 +24,7 @@ async function fetchT(url, opts, ms) {
   const options = opts || {};
   const timeout = ms || 25000;
   const ctrl = new AbortController();
-  const id = setTimeout(() => ctrl.abort(), timeout);
+  const id = setTimeout(function () { ctrl.abort(); }, timeout);
   try {
     return await fetch(url, Object.assign({}, options, { signal: ctrl.signal }));
   } finally {
@@ -34,6 +35,7 @@ async function fetchT(url, opts, ms) {
 function historyToText(history) {
   if (!Array.isArray(history) || !history.length) return "";
   return history
+    .slice(-8)
     .map(function (h) {
       const role = h && h.role === "user" ? "User" : "Assistant";
       const txt =
@@ -41,17 +43,17 @@ function historyToText(history) {
         (h && h.content) ||
         (h && h.parts && h.parts[0] && h.parts[0].text) ||
         "";
-      return txt ? role + ": " + txt : "";
+      return txt ? role + ": " + String(txt).slice(0, 1200) : "";
     })
     .filter(Boolean)
     .join("\n");
 }
 
-// ---------- HEALTH (/health and /api/health) ----------
 function healthHandler(_req, res) {
   res.json({
     ok: true,
-    mode: "TESTING",
+    mode: "STREAMING",
+    model: "gemini-3.5-flash-lite",
     geminiConfigured: Boolean(GEMINI.key),
     pixabayConfigured: Boolean(PIXABAY.key),
   });
@@ -59,13 +61,12 @@ function healthHandler(_req, res) {
 app.get("/health", healthHandler);
 app.get("/api/health", healthHandler);
 
-// ---------- GEMINI HELPER ----------
 async function askGemini(prompt, system) {
   if (!GEMINI.key) throw new Error("AI_KEY_1 missing in Render Environment");
   const body = {
     systemInstruction: { parts: [{ text: system }] },
     contents: [{ role: "user", parts: [{ text: prompt }] }],
-    generationConfig: { temperature: 0.4 },
+    generationConfig: { temperature: 0.4, maxOutputTokens: 2048 },
   };
   const r = await fetchT(
     GEMINI.url,
@@ -81,9 +82,7 @@ async function askGemini(prompt, system) {
   );
   const raw = await r.text();
   let j = {};
-  try {
-    j = JSON.parse(raw);
-  } catch (_e) {}
+  try { j = JSON.parse(raw); } catch (_e) {}
   if (!r.ok) {
     const msg =
       (j.error && j.error.message) ||
@@ -106,7 +105,7 @@ async function askGemini(prompt, system) {
   return { text: text, usage: j.usageMetadata || null };
 }
 
-// ---------- TEXT: /api/ai ----------
+// ---------- FAST JSON: /api/ai ----------
 app.post("/api/ai", async function (req, res) {
   const b = req.body || {};
   const userText = b.prompt || b.message || "";
@@ -115,7 +114,7 @@ app.post("/api/ai", async function (req, res) {
   const fullPrompt = (hist ? hist + "\n" : "") + userText;
   const sysPrompt =
     b.system ||
-    "You are Forge AI. Use valid LaTeX ($...$ and $$...$$) for math. Be clear and helpful.";
+    "You are Forge AI. Use valid LaTeX ($...$ and $$...$$) for math. Be clear and concise.";
   try {
     const out = await askGemini(fullPrompt, sysPrompt);
     res.json({ ok: true, provider: "gemini_1", text: out.text, usage: out.usage });
@@ -125,7 +124,7 @@ app.post("/api/ai", async function (req, res) {
   }
 });
 
-// ---------- STREAMING: /api/chat (NDJSON) ----------
+// ---------- TRUE ZERO-BUFFER STREAMING: /api/chat (NDJSON) ----------
 app.post("/api/chat", async function (req, res) {
   const b = req.body || {};
   const userText = b.message || b.prompt || "";
@@ -138,33 +137,100 @@ app.post("/api/chat", async function (req, res) {
   if (typeof res.flushHeaders === "function") res.flushHeaders();
 
   let closed = false;
-  req.on("close", function () { closed = true; });
+  const ctrl = new AbortController();
+  req.on("close", function () {
+    closed = true;
+    ctrl.abort();
+  });
   function send(obj) {
     if (!closed && !res.writableEnded) {
       try { res.write(JSON.stringify(obj) + "\n"); } catch (_e) {}
     }
   }
 
+  if (!GEMINI.key) {
+    send({ type: "error", text: "AI_KEY_1 missing in Render Environment" });
+    send({ type: "done" });
+    return res.end();
+  }
+
   const hist = historyToText(b.history || []);
   const sysPrompt =
-    "You are Forge AI. Use valid LaTeX ($...$ and $$...$$) for math. Be clear and helpful.";
+    b.system ||
+    "You are Forge AI. Use valid LaTeX ($...$ and $$...$$) for math. Be clear and concise.";
   const fullPrompt = (hist ? hist + "\n" : "") + "User: " + userText;
 
   if (thinking) send({ type: "thinking", text: "Thinking..." });
 
   try {
-    const out = await askGemini(fullPrompt, sysPrompt);
-    const words = out.text.split(/(\s+)/);
-    for (let i = 0; i < words.length; i++) {
-      if (closed) break;
-      send({ type: "answer", text: words[i] });
-      await new Promise(function (resolve) { setTimeout(resolve, 4); });
+    const upstream = await fetch(GEMINI.streamUrl, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": GEMINI.key,
+      },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: sysPrompt }] },
+        contents: [{ role: "user", parts: [{ text: fullPrompt }] }],
+        generationConfig: { temperature: 0.4, maxOutputTokens: 2048 },
+      }),
+      signal: ctrl.signal,
+    });
+
+    if (!upstream.ok || !upstream.body) {
+      const raw = await upstream.text().catch(function () { return ""; });
+      let j = {};
+      try { j = JSON.parse(raw); } catch (_e) {}
+      const msg = (j.error && j.error.message) || raw.slice(0, 200) || "HTTP " + upstream.status;
+      throw new Error("Gemini HTTP " + upstream.status + ": " + msg);
     }
-    send({ type: "done", usage: out.usage, provider: "gemini_1" });
+
+    const reader = upstream.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    let usage = null;
+    let sentAny = false;
+
+    while (!closed) {
+      const step = await reader.read();
+      if (step.done) break;
+      buffer += decoder.decode(step.value, { stream: true });
+      const lines = buffer.split("\n");
+      buffer = lines.pop() || "";
+
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i].trim();
+        if (!line || line.indexOf("data:") !== 0) continue;
+        const payload = line.slice(5).trim();
+        if (!payload || payload === "[DONE]") continue;
+        let json;
+        try { json = JSON.parse(payload); } catch (_e) { continue; }
+        if (json.usageMetadata) usage = json.usageMetadata;
+        const cand = json.candidates && json.candidates[0];
+        const parts = (cand && cand.content && cand.content.parts) || [];
+        for (let p = 0; p < parts.length; p++) {
+          const chunk = parts[p] && parts[p].text;
+          if (!chunk) continue;
+          if (parts[p].thought) {
+            send({ type: "thinking", text: chunk });
+          } else {
+            sentAny = true;
+            send({ type: "answer", text: chunk });
+          }
+        }
+      }
+    }
+
+    if (!sentAny && !closed) {
+      send({ type: "error", text: "Empty response from model" });
+    }
+    send({ type: "done", usage: usage, provider: "gemini_1" });
   } catch (e) {
-    console.error("[/api/chat error]", e.message);
-    send({ type: "error", text: e.message });
-    send({ type: "done" });
+    if (!closed) {
+      console.error("[/api/chat error]", e.message);
+      send({ type: "error", text: e.message });
+      send({ type: "done" });
+    }
   }
   if (!res.writableEnded) res.end();
 });
@@ -189,9 +255,7 @@ async function runPixabay(prompt) {
   const r = await fetchT(url, { method: "GET" }, 15000);
   const raw = await r.text();
   let j = {};
-  try {
-    j = JSON.parse(raw);
-  } catch (_e) {}
+  try { j = JSON.parse(raw); } catch (_e) {}
   if (!r.ok) {
     throw new Error("Pixabay HTTP " + r.status + ": " + raw.slice(0, 160));
   }
@@ -230,16 +294,7 @@ app.post("/api/image/smart", handleImage);
 // ---------- Safe URL Fetcher for Forge CLI ----------
 function isPrivateHost(hostname) {
   const h = String(hostname || "").toLowerCase();
-  if (
-    !h ||
-    h === "localhost" ||
-    h.endsWith(".local") ||
-    h.endsWith(".internal") ||
-    h === "::1" ||
-    h === "0.0.0.0"
-  ) {
-    return true;
-  }
+  if (!h || h === "localhost" || h.endsWith(".local") || h.endsWith(".internal") || h === "::1" || h === "0.0.0.0") return true;
   const m = h.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
   if (m) {
     const a = Number(m[1]);
@@ -255,31 +310,13 @@ function isPrivateHost(hostname) {
 app.get("/api/fetch-url", async function (req, res) {
   const raw = String(req.query.url || "").trim();
   let parsed;
+  try { parsed = new URL(raw); } catch (_e) { return res.status(400).json({ error: "Invalid URL" }); }
+  if (!/^https?:$/i.test(parsed.protocol)) return res.status(400).json({ error: "Only http/https allowed" });
+  if (isPrivateHost(parsed.hostname)) return res.status(403).json({ error: "Private host blocked" });
   try {
-    parsed = new URL(raw);
-  } catch (_e) {
-    return res.status(400).json({ error: "Invalid URL" });
-  }
-  if (!/^https?:$/i.test(parsed.protocol)) {
-    return res.status(400).json({ error: "Only http/https allowed" });
-  }
-  if (isPrivateHost(parsed.hostname)) {
-    return res.status(403).json({ error: "Private host blocked" });
-  }
-  try {
-    const r = await fetchT(
-      parsed.href,
-      { headers: { "User-Agent": "ForgeCLI/1.0" } },
-      12000
-    );
+    const r = await fetchT(parsed.href, { headers: { "User-Agent": "ForgeCLI/1.0" } }, 12000);
     const body = await r.text();
-    res.json({
-      url: parsed.href,
-      status: r.status,
-      ok: r.ok,
-      bytes: Buffer.byteLength(body, "utf8"),
-      body: body.slice(0, 60000),
-    });
+    res.json({ url: parsed.href, status: r.status, ok: r.ok, bytes: Buffer.byteLength(body, "utf8"), body: body.slice(0, 60000) });
   } catch (e) {
     res.status(502).json({ error: e.message });
   }
@@ -289,11 +326,7 @@ app.get("/api/fetch-url", async function (req, res) {
 app.get("/api/papers/chuka", async function (req, res) {
   const q = req.query.q || "calculus";
   try {
-    const r = await fetchT(
-      "https://repository.chuka.ac.ke/server/api/discover/search/objects?query=" +
-        encodeURIComponent(q) +
-        "&size=10"
-    );
+    const r = await fetchT("https://repository.chuka.ac.ke/server/api/discover/search/objects?query=" + encodeURIComponent(q) + "&size=10");
     res.json(await r.json());
   } catch (e) {
     res.status(502).json({ error: e.message });
@@ -319,13 +352,9 @@ app.get("/api/papers/strathmore", async function (req, res) {
     const r = await fetchT(target);
     const html = await r.text();
     const matches = html.matchAll(/href=["']([^"']+\.pdf(?:\?[^"']*)?)["']/gi);
-    const pdfs = Array.from(
-      new Set(
-        Array.from(matches).map(function (m) {
-          try { return new URL(m[1], target).href; } catch (_e) { return m[1]; }
-        })
-      )
-    );
+    const pdfs = Array.from(new Set(Array.from(matches).map(function (m) {
+      try { return new URL(m[1], target).href; } catch (_e) { return m[1]; }
+    })));
     res.json({ ok: true, count: pdfs.length, pdfs: pdfs });
   } catch (e) {
     res.status(502).json({ error: e.message });
@@ -351,5 +380,5 @@ app.get("/api/papers/pdf", async function (req, res) {
 
 const PORT = process.env.PORT || 10000;
 app.listen(PORT, function () {
-  console.log("Astral Forge Proxy TESTING MODE live on port " + PORT);
+  console.log("Astral Forge Proxy STREAMING live on port " + PORT);
 });
