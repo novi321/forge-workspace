@@ -249,19 +249,108 @@ const LONG_PASTE_LIMIT = 200;
     }
     document.addEventListener('click', () => hideAttachMenu());
 
-    function handlePickedFiles(fileList, kind) {
+    async function handlePickedFiles(fileList, kind) {
       const arr = Array.from(fileList || []);
       for (const f of arr) {
         const isImg = kind === 'photo' || (f.type && f.type.startsWith('image/'));
+        const lowerName = String(f.name || '').toLowerCase();
         const ext = (f.name.includes('.') ? f.name.split('.').pop() : (isImg ? 'IMG' : 'FILE')).toUpperCase().slice(0, 4);
         const item = {
           id: Date.now() + Math.floor(Math.random() * 10000),
           name: f.name,
           kind: isImg ? 'IMG' : ext,
+          mimeType: f.type || (isImg ? 'image/jpeg' : 'text/plain'),
           size: f.size,
           lines: Math.max(1, Math.round(f.size / 1024)) + ' KB',
-          thumbUrl: isImg ? URL.createObjectURL(f) : null
+          thumbUrl: isImg ? URL.createObjectURL(f) : null,
+          content: '',
+          imageBase64: ''
         };
+        try {
+          if (isImg) {
+            let b64 = '';
+            let mime = f.type || 'image/jpeg';
+            if (f.size > 280 * 1024 && typeof createImageBitmap === 'function') {
+              try {
+                const bmp = await createImageBitmap(f);
+                const maxSide = 1280;
+                const scale = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
+                const cw = Math.max(1, Math.round(bmp.width * scale));
+                const ch = Math.max(1, Math.round(bmp.height * scale));
+                const cv = document.createElement('canvas');
+                cv.width = cw;
+                cv.height = ch;
+                cv.getContext('2d').drawImage(bmp, 0, 0, cw, ch);
+                const dataUrl = cv.toDataURL('image/jpeg', 0.78);
+                mime = 'image/jpeg';
+                b64 = dataUrl.split(',')[1] || '';
+                bmp.close?.();
+              } catch {}
+            }
+            if (!b64) {
+              const dataUrl = await new Promise((res, rej) => {
+                const r = new FileReader();
+                r.onload = () => res(r.result);
+                r.onerror = rej;
+                r.readAsDataURL(f);
+              });
+              b64 = String(dataUrl).split(',')[1] || '';
+            }
+            item.mimeType = mime;
+            item.imageBase64 = b64;
+          } else if (lowerName.endsWith('.pdf') && f.size <= 8 * 1024 * 1024) {
+            const dataUrl = await new Promise((res, rej) => {
+              const r = new FileReader();
+              r.onload = () => res(r.result);
+              r.onerror = rej;
+              r.readAsDataURL(f);
+            });
+            const b64 = String(dataUrl).split(',')[1] || '';
+            if (b64) {
+              item.mimeType = 'application/pdf';
+              item.imageBase64 = b64;
+            }
+          } else if (lowerName.endsWith('.docx') && window.JSZip) {
+            const zip = await window.JSZip.loadAsync(f);
+            const docXml = await zip.file('word/document.xml')?.async('string');
+            if (docXml) {
+              const parsed = docXml
+                .replace(/<\/w:p>/g, '\n')
+                .replace(/<w:tab\/>/g, ' ')
+                .replace(/<[^>]+>/g, '')
+                .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'")
+                .replace(/\n{3,}/g, '\n\n')
+                .trim();
+              item.content = parsed.slice(0, 20000);
+            }
+          } else if ((lowerName.endsWith('.xlsx') || lowerName.endsWith('.xls')) && window.XLSX) {
+            const buf = await f.arrayBuffer();
+            const wb = window.XLSX.read(buf, { type: 'array' });
+            let out = '';
+            for (const name of wb.SheetNames.slice(0, 4)) {
+              const csv = window.XLSX.utils.sheet_to_csv(wb.Sheets[name]);
+              out += '\n--- Sheet: ' + name + ' ---\n' + csv.slice(0, 5000) + '\n';
+            }
+            item.content = out.trim().slice(0, 20000);
+          } else if (lowerName.endsWith('.zip') && window.JSZip) {
+            const zip = await window.JSZip.loadAsync(f);
+            const names = Object.keys(zip.files).filter(n => !zip.files[n].dir);
+            let out = 'ZIP Archive: ' + f.name + ' (' + names.length + ' files)\nFiles: ' + names.join(', ') + '\n';
+            for (const n of names.slice(0, 12)) {
+              if (/\.(png|jpe?g|gif|webp|pdf|zip|woff2?|ttf|ico|mp4|mp3)$/i.test(n)) continue;
+              const txt = await zip.files[n].async('string');
+              out += '\n--- ' + n + ' ---\n' + txt.slice(0, 3500) + '\n';
+            }
+            item.content = out.slice(0, 20000);
+          } else if (
+            /^text\//i.test(f.type || '') ||
+            /\.(txt|md|csv|json|js|mjs|cjs|ts|tsx|jsx|html|htm|css|py|php|sql|xml|yaml|yml|env|sh|vue|java|c|cpp|go|rs)$/i.test(lowerName)
+          ) {
+            item.content = (await f.text()).slice(0, 18000);
+          }
+        } catch (err) {
+          console.warn('Could not read file', f.name, err);
+        }
         attachments.push(item);
       }
       renderTray();
@@ -822,14 +911,14 @@ const LONG_PASTE_LIMIT = 200;
     }
 
     /* ─── SSE STREAM CLIENT (with AbortController stop support) ─── */
-    async function streamForgeAI({ prompt, history = [], mode = 'Standard', thinking = true, enableSearch = false, signal }, handlers = {}) {
+    async function streamForgeAI({ prompt, history = [], images = [], mode = 'Standard', thinking = true, enableSearch = false, signal }, handlers = {}) {
       // 1. Primary: zero-buffer NDJSON /api/chat
       try {
         const res = await fetch(`${FORGE_API_BASE}/api/chat`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           signal,
-          body: JSON.stringify({ message: prompt, history, mode, thinking, enableSearch })
+          body: JSON.stringify({ message: prompt, history, images, mode, thinking, enableSearch })
         });
         if (!res.ok || !res.body) throw new Error('ndjson_unavailable');
         const ctype = res.headers.get('content-type') || '';
@@ -884,7 +973,7 @@ const LONG_PASTE_LIMIT = 200;
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           signal,
-          body: JSON.stringify({ prompt, history, mode, enableSearch, timeoutMs: 28000 })
+          body: JSON.stringify({ prompt, history, images, mode, enableSearch, timeoutMs: 28000 })
         });
         const data = await res.json();
         if (!res.ok || !data.text) throw new Error(data.error || err?.message || 'Request failed');
@@ -900,7 +989,7 @@ const LONG_PASTE_LIMIT = 200;
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         signal,
-        body: JSON.stringify({ prompt: userText, preferStock: true })
+        body: JSON.stringify({ prompt: promptWithFiles, preferStock: true })
       });
       if (!res.ok) throw new Error('HTTP ' + res.status);
       return await res.json();
@@ -942,7 +1031,20 @@ const LONG_PASTE_LIMIT = 200;
       const agentChipHtml = chosenAgent ? `<div class="agent-chip" style="margin-bottom:2px;"><span>${chosenAgent}</span></div>` : '';
       const attachedHtml = attachments.map(a => `<div class="attached-chip"><span class="docx-badge">${escapeHtml(a.kind || 'DOCX')}</span><span>${escapeHtml(a.name)}</span></div>`).join('');
       const modeUsed = enhanceLevel;
+      const pendingAttachments = [...attachments];
+      const attachedImages = pendingAttachments
+        .filter(a => a.imageBase64)
+        .slice(0, 3)
+        .map(a => ({ mimeType: a.mimeType || 'image/jpeg', data: a.imageBase64, name: a.name }));
+      const attachmentContext = pendingAttachments.map(a => {
+        if (a.content && typeof a.content === 'string') {
+          return `\n\n--- Attached file: ${a.name} (${a.kind || 'FILE'}) ---\n${a.content.slice(0, 18000)}\n--- End of ${a.name} ---`;
+        }
+        if (a.imageBase64) return `\n\n[Attached image: ${a.name}]`;
+        return `\n\n[Attached file: ${a.name} (${a.kind || 'FILE'})]`;
+      }).join('');
       const userText = text || 'Analyze attached files';
+      const promptWithFiles = attachmentContext ? (userText + attachmentContext) : userText;
       const scroller = document.getElementById('scrollArea');
       const tid = 't_' + (turnSeq++);
 
@@ -986,7 +1088,7 @@ const LONG_PASTE_LIMIT = 200;
       const signal = activeAbort.signal;
       setGeneratingState(true);
 
-      turnRegistry.set(tid, { prompt: userText, mode: modeUsed, usedContext: useContext, rawText: '', sources: [] });
+      turnRegistry.set(tid, { prompt: promptWithFiles, mode: modeUsed, usedContext: useContext, rawText: '', sources: [] });
 
       try {
         // ─── 1. IMAGES ONLY (clean 2x2 grid of top 4 best + download icons, zero clutter) ───
@@ -1015,7 +1117,7 @@ const LONG_PASTE_LIMIT = 200;
             </div>
           `).join('')}</div>`;
           const elapsed = think.end('Thought');
-          turnRegistry.set(tid, { prompt: userText, rawText: top4.map(x => x.url).join('\n'), elapsed, mode: modeUsed, sources: result.pageURL ? [{ title: 'Source', url: result.pageURL, domain: 'source' }] : [] });
+          turnRegistry.set(tid, { prompt: promptWithFiles, rawText: top4.map(x => x.url).join('\n'), elapsed, mode: modeUsed, sources: result.pageURL ? [{ title: 'Source', url: result.pageURL, domain: 'source' }] : [] });
           footerEl.innerHTML = renderMessageActions(tid);
           footerEl.classList.remove('hidden');
           chat.messages.push({ role: 'assistant', text: `[Images ready]` });
@@ -1102,7 +1204,7 @@ Engineering & LaTeX standards:
             await typesetNode(bodyEl);
           }
           const elapsed = think.end('Thought');
-          turnRegistry.set(tid, { prompt: userText, rawText: finalHtml || result.text, html: finalHtml || null, elapsed, mode: modeUsed, usage: result.usage, sources: result.sources || [] });
+          turnRegistry.set(tid, { prompt: promptWithFiles, rawText: finalHtml || result.text, html: finalHtml || null, elapsed, mode: modeUsed, usage: result.usage, sources: result.sources || [] });
           footerEl.innerHTML = renderMessageActions(tid);
           footerEl.classList.remove('hidden');
           chat.messages.push({ role: 'assistant', text: finalHtml ? `Built "${titleGuess}"` : result.text });
@@ -1181,7 +1283,7 @@ Engineering & LaTeX standards:
 
         if (extraFileHtml) bodyEl.insertAdjacentHTML('beforeend', extraFileHtml);
         const elapsed = think.end('Thought');
-        turnRegistry.set(tid, { prompt: userText, rawText: result.text, elapsed, mode: modeUsed, usage: result.usage, sources: result.sources || [] });
+        turnRegistry.set(tid, { prompt: promptWithFiles, rawText: result.text, elapsed, mode: modeUsed, usage: result.usage, sources: result.sources || [] });
         footerEl.innerHTML = renderMessageActions(tid);
         footerEl.classList.remove('hidden');
         chat.messages.push({ role: 'assistant', text: result.text.slice(0, 4000) });
