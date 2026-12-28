@@ -1,12 +1,11 @@
-/* Astral Forge Proxy — FAST TRUE STREAMING + 6 GEMINI KEYS + SPEED MODES + PIXABAY */
+/* Astral Forge Proxy — 6-key Gemini pool + modes + Pixabay vision verification + citations */
 const express = require("express");
 const cors = require("cors");
 
 const app = express();
 app.use(cors());
-app.use(express.json({ limit: "10mb" }));
+app.use(express.json({ limit: "15mb" }));
 
-// ---------- 6 GEMINI KEYS ----------
 const GEMINI = {
   url: "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
   streamUrl: "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:streamGenerateContent?alt=sse",
@@ -28,44 +27,42 @@ function nextKey() {
   return k;
 }
 
-// ---------- SPEED / QUALITY MODES ----------
-function getMode(mode) {
-  const m = String(mode || "standard").toLowerCase();
-  if (m === "fast") {
-    return {
-      name: "fast",
-      maxOutputTokens: 350,
-      timeoutMs: 9000,
-      system: "Be extremely brief and direct. Answer in 1-3 short sentences or bullet points. No fluff.",
-    };
-  }
-  if (m === "enhanced" || m === "research") {
-    return {
-      name: "enhanced",
-      maxOutputTokens: 4096,
-      timeoutMs: 45000,
-      system: "You are Forge AI in Enhanced Research Mode. Provide a thorough, well-researched, structured answer with key facts, reasoning, examples, and valid LaTeX ($...$ and $$...$$) for math.",
-    };
-  }
-  return {
-    name: "standard",
-    maxOutputTokens: 2048,
-    timeoutMs: 25000,
-    system: "You are Forge AI. Use valid LaTeX ($...$ and $$...$$) for math. Be clear and concise.",
-  };
-}
-
-// ---------- PIXABAY ----------
 const PIXABAY = {
   url: "https://pixabay.com/api/",
   key: process.env.IMG_KEY_PIXABAY || "",
 };
 
+function getMode(mode) {
+  const m = String(mode || "standard").toLowerCase();
+  if (m === "fast") {
+    return {
+      name: "fast",
+      maxOutputTokens: 1200,
+      timeoutMs: 15000,
+      system: "Be brief and direct. Use valid LaTeX ($...$ and $$...$$). Include markdown links for citations when referencing facts.",
+    };
+  }
+  if (m === "enhanced" || m === "research") {
+    return {
+      name: "enhanced",
+      maxOutputTokens: 8192,
+      timeoutMs: 60000,
+      system: "You are Forge AI in Enhanced mode. Provide a thorough, well-structured answer with LaTeX ($...$ and $$...$$) for math and inline markdown links [Source](https://...) for citations.",
+    };
+  }
+  return {
+    name: "standard",
+    maxOutputTokens: 4096,
+    timeoutMs: 45000,
+    system: "You are Forge AI. Use valid LaTeX ($...$ and $$...$$) for math. Be clear and complete. Use inline markdown links [Source](https://...) when citing facts or web sources.",
+  };
+}
+
 async function fetchT(url, opts, ms) {
   const options = opts || {};
   const timeout = ms || 25000;
   const ctrl = new AbortController();
-  const id = setTimeout(function () { ctrl.abort(); }, timeout);
+  const id = setTimeout(() => ctrl.abort(), timeout);
   try {
     return await fetch(url, Object.assign({}, options, { signal: ctrl.signal }));
   } finally {
@@ -84,7 +81,7 @@ function historyToText(history) {
         (h && h.content) ||
         (h && h.parts && h.parts[0] && h.parts[0].text) ||
         "";
-      return txt ? role + ": " + String(txt).slice(0, 1200) : "";
+      return txt ? role + ": " + String(txt).slice(0, 1500) : "";
     })
     .filter(Boolean)
     .join("\n");
@@ -126,7 +123,6 @@ function buildGenerationConfig(cfg) {
   return { maxOutputTokens: cfg.maxOutputTokens };
 }
 
-// ---------- GEMINI NON-STREAM WITH MULTI-KEY FAILOVER ----------
 async function askGemini(prompt, system, images, modeCfg) {
   if (!GEMINI.keys.length) throw new Error("AI_KEY_1..AI_KEY_6 missing in Render Environment");
   const cfg = modeCfg || getMode("standard");
@@ -159,25 +155,17 @@ async function askGemini(prompt, system, images, modeCfg) {
       let j = {};
       try { j = JSON.parse(raw); } catch (_e) {}
       if (!r.ok) {
-        const msg =
-          (j.error && j.error.message) ||
-          j.message ||
-          raw.slice(0, 200) ||
-          "HTTP " + r.status;
+        const msg = (j.error && j.error.message) || j.message || raw.slice(0, 200) || "HTTP " + r.status;
         throw new Error("Gemini HTTP " + r.status + ": " + msg);
       }
       const cand = j.candidates && j.candidates[0];
       const parts = (cand && cand.content && cand.content.parts) || [];
-      const text = parts
-        .map(function (x) { return (x && x.text) || ""; })
-        .filter(function (t) { return t.trim(); })
-        .join("")
-        .trim();
+      const text = parts.map((x) => (x && x.text) || "").filter((t) => t.trim()).join("").trim();
       if (!text) {
         const reason = (cand && cand.finishReason) || "unknown";
         throw new Error("Empty Gemini response (finishReason: " + reason + ")");
       }
-      return { text: text, usage: j.usageMetadata || null };
+      return { text, usage: j.usageMetadata || null };
     } catch (err) {
       lastErr = err;
     }
@@ -185,7 +173,7 @@ async function askGemini(prompt, system, images, modeCfg) {
   throw lastErr || new Error("All Gemini keys failed");
 }
 
-// ---------- FAST JSON: /api/ai ----------
+/* ---------- /api/ai ---------- */
 app.post("/api/ai", async function (req, res) {
   const b = req.body || {};
   const userText = b.prompt || b.message || "";
@@ -198,20 +186,14 @@ app.post("/api/ai", async function (req, res) {
 
   try {
     const out = await askGemini(fullPrompt, sysPrompt, b.images || [], cfg);
-    res.json({
-      ok: true,
-      provider: "gemini_pool",
-      mode: cfg.name,
-      text: out.text,
-      usage: out.usage,
-    });
+    res.json({ ok: true, provider: "gemini_pool", mode: cfg.name, text: out.text, usage: out.usage });
   } catch (e) {
     console.error("[/api/ai error]", e.message);
     res.status(502).json({ ok: false, error: e.message });
   }
 });
 
-// ---------- TRUE ZERO-BUFFER STREAMING: /api/chat (NDJSON) ----------
+/* ---------- /api/chat (NDJSON stream) ---------- */
 app.post("/api/chat", async function (req, res) {
   const b = req.body || {};
   const userText = b.message || b.prompt || "";
@@ -226,10 +208,7 @@ app.post("/api/chat", async function (req, res) {
 
   let closed = false;
   const ctrl = new AbortController();
-  req.on("close", function () {
-    closed = true;
-    ctrl.abort();
-  });
+  req.on("close", () => { closed = true; ctrl.abort(); });
   function send(obj) {
     if (!closed && !res.writableEnded) {
       try { res.write(JSON.stringify(obj) + "\n"); } catch (_e) {}
@@ -261,15 +240,12 @@ app.post("/api/chat", async function (req, res) {
     try {
       const r = await fetch(GEMINI.streamUrl, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-goog-api-key": key,
-        },
+        headers: { "Content-Type": "application/json", "x-goog-api-key": key },
         body: JSON.stringify(body),
         signal: ctrl.signal,
       });
       if (!r.ok || !r.body) {
-        const raw = await r.text().catch(function () { return ""; });
+        const raw = await r.text().catch(() => "");
         let j = {};
         try { j = JSON.parse(raw); } catch (_e) {}
         const msg = (j.error && j.error.message) || raw.slice(0, 200) || "HTTP " + r.status;
@@ -306,8 +282,8 @@ app.post("/api/chat", async function (req, res) {
       const lines = buffer.split("\n");
       buffer = lines.pop() || "";
 
-      for (let i = 0; i < lines.length; i++) {
-        const line = lines[i].trim();
+      for (const rawLine of lines) {
+        const line = rawLine.trim();
         if (!line || line.indexOf("data:") !== 0) continue;
         const payload = line.slice(5).trim();
         if (!payload || payload === "[DONE]") continue;
@@ -316,23 +292,17 @@ app.post("/api/chat", async function (req, res) {
         if (json.usageMetadata) usage = json.usageMetadata;
         const cand = json.candidates && json.candidates[0];
         const parts = (cand && cand.content && cand.content.parts) || [];
-        for (let p = 0; p < parts.length; p++) {
-          const chunk = parts[p] && parts[p].text;
+        for (const part of parts) {
+          const chunk = part && part.text;
           if (!chunk) continue;
-          if (parts[p].thought) {
-            send({ type: "thinking", text: chunk });
-          } else {
-            sentAny = true;
-            send({ type: "answer", text: chunk });
-          }
+          if (part.thought) send({ type: "thinking", text: chunk });
+          else { sentAny = true; send({ type: "answer", text: chunk }); }
         }
       }
     }
 
-    if (!sentAny && !closed) {
-      send({ type: "error", text: "Empty response from model" });
-    }
-    send({ type: "done", usage: usage, provider: "gemini_pool", mode: cfg.name });
+    if (!sentAny && !closed) send({ type: "error", text: "Empty response from model" });
+    send({ type: "done", usage, provider: "gemini_pool", mode: cfg.name });
   } catch (e) {
     if (!closed) {
       console.error("[/api/chat error]", e.message);
@@ -343,72 +313,102 @@ app.post("/api/chat", async function (req, res) {
   if (!res.writableEnded) res.end();
 });
 
-// ---------- IMAGE: Pixabay (IMG_KEY_PIXABAY) ----------
+/* ---------- PIXABAY + VISION VERIFICATION ---------- */
 async function runPixabay(prompt) {
-  if (!PIXABAY.key) {
-    throw new Error("IMG_KEY_PIXABAY missing in Render Environment");
-  }
+  if (!PIXABAY.key) throw new Error("IMG_KEY_PIXABAY missing in Render Environment");
   const cleaned = String(prompt || "")
-    .replace(
-      /^(please\s+)?(generate|create|make|draw|show|find|get)?\s*(an?|the)?\s*(image|photo|picture|pic|illustration|drawing)?\s*(of|for|showing)?\s*/i,
-      ""
-    )
+    .replace(/^(please\s+)?(generate|create|make|draw|show|find|get)?\s*(an?|the)?\s*(image|photo|picture|pic|illustration|drawing)?\s*(of|for|showing)?\s*/i, "")
     .trim()
     .split(/\s+/)
-    .filter(function (w) {
-      return !/^(a|an|the|of|for|with|and|or|to|in|on|at|by|is|are|was|were|be|been|being)$/i.test(w);
-    })
+    .filter((w) => !/^(a|an|the|of|for|with|and|or|to|in|on|at|by|is|are|was|were|be|been|being)$/i.test(w))
     .join(" ");
 
   if (!cleaned) throw new Error("Empty image query");
 
-  const url =
-    PIXABAY.url +
-    "?key=" +
-    encodeURIComponent(PIXABAY.key) +
-    "&q=" +
-    encodeURIComponent(cleaned) +
-    "&image_type=photo&per_page=6&safesearch=true";
-
+  const url = PIXABAY.url + "?key=" + encodeURIComponent(PIXABAY.key) + "&q=" + encodeURIComponent(cleaned) + "&image_type=photo&per_page=6&safesearch=true";
   const r = await fetchT(url, { method: "GET" }, 15000);
   const raw = await r.text();
   let j = {};
   try { j = JSON.parse(raw); } catch (_e) {}
+  if (!r.ok) throw new Error("Pixabay HTTP " + r.status + ": " + raw.slice(0, 200));
 
-  if (!r.ok) {
-    throw new Error("Pixabay HTTP " + r.status + ": " + raw.slice(0, 200));
-  }
-
-  const hits = (j.hits || [])
-    .map(function (h) { return h.largeImageURL || h.webformatURL; })
-    .filter(Boolean);
-
+  const hits = (j.hits || []).map((h) => h.largeImageURL || h.webformatURL).filter(Boolean);
   if (!hits.length) throw new Error("No Pixabay hits for: " + cleaned);
 
-  return {
-    url: hits[0],
-    images: hits,
-    candidates: hits.slice(1).map(function (u) { return { url: u }; }),
-    query: cleaned,
-  };
+  return { url: hits[0], images: hits, candidates: hits.slice(1).map((u) => ({ url: u })), query: cleaned };
+}
+
+async function verifyImageMatchesPrompt(prompt, imageUrl) {
+  if (!GEMINI.keys.length) return { match: true, score: 0.8, reason: "no-key" };
+  try {
+    const imgRes = await fetchT(imageUrl, {}, 12000);
+    if (!imgRes.ok) return { match: true, score: 0.5, reason: "fetch-failed" };
+    const buf = Buffer.from(await imgRes.arrayBuffer());
+    if (buf.length > 4 * 1024 * 1024) return { match: true, score: 0.6, reason: "too-large" };
+    const b64 = buf.toString("base64");
+    const mime = imgRes.headers.get("content-type") || "image/jpeg";
+
+    const body = {
+      contents: [{
+        role: "user",
+        parts: [
+          { text: `Does this image accurately match the user's description: "${prompt}"? Reply ONLY with compact JSON: {"match":true|false,"score":0-1,"reason":"short"}` },
+          { inlineData: { mimeType: mime, data: b64 } },
+        ],
+      }],
+      generationConfig: { maxOutputTokens: 200 },
+    };
+
+    const key = nextKey();
+    const r = await fetchT(GEMINI.url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+      body: JSON.stringify(body),
+    }, 15000);
+    const raw = await r.text();
+    let j = {};
+    try { j = JSON.parse(raw); } catch {}
+    const text = (((j.candidates || [])[0]?.content?.parts || []).map((p) => p.text || "").join("") || "").trim();
+    const m = text.match(/\{[\s\S]*\}/);
+    if (m) {
+      const parsed = JSON.parse(m[0]);
+      return { match: Boolean(parsed.match), score: Number(parsed.score || 0), reason: String(parsed.reason || "") };
+    }
+  } catch (e) {
+    console.error("[verifyImageMatchesPrompt]", e.message);
+  }
+  return { match: true, score: 0.5, reason: "verify-failed" };
 }
 
 async function handleImage(req, res) {
   const b = req.body || {};
   const prompt = String(b.prompt || b.message || b.query || "").trim();
-  if (!prompt) {
-    return res.status(400).json({ ok: false, error: "Prompt/message required" });
-  }
+  if (!prompt) return res.status(400).json({ ok: false, error: "Prompt/message required" });
   try {
     const r = await runPixabay(prompt);
+    let best = r.images[0];
+    let bestCheck = await verifyImageMatchesPrompt(prompt, best);
+
+    if (!bestCheck.match || bestCheck.score < 0.65) {
+      for (const candidate of r.images.slice(1, 4)) {
+        const chk = await verifyImageMatchesPrompt(prompt, candidate);
+        if (chk.match && chk.score > bestCheck.score) {
+          best = candidate;
+          bestCheck = chk;
+          if (bestCheck.score >= 0.8) break;
+        }
+      }
+    }
+
     res.json({
       ok: true,
       source: "pixabay",
       provider: "pixabay",
-      url: r.url,
-      images: r.images,
+      url: best,
+      images: [best, ...r.images.filter((u) => u !== best)].slice(0, 6),
       candidates: r.candidates,
       query: r.query,
+      verification: bestCheck,
     });
   } catch (e) {
     console.error("[/api/image error]", e.message);
@@ -418,7 +418,6 @@ async function handleImage(req, res) {
 
 app.post("/api/image", handleImage);
 app.post("/api/image/smart", handleImage);
-
 app.get("/api/image", async function (req, res) {
   const prompt = String(req.query.q || req.query.prompt || "").trim();
   if (!prompt) return res.status(400).json({ ok: false, error: "q parameter required" });
@@ -430,14 +429,13 @@ app.get("/api/image", async function (req, res) {
   }
 });
 
-// ---------- Safe URL Fetcher ----------
+/* ---------- Safe URL Fetcher ---------- */
 function isPrivateHost(hostname) {
   const h = String(hostname || "").toLowerCase();
   if (!h || h === "localhost" || h.endsWith(".local") || h.endsWith(".internal") || h === "::1" || h === "0.0.0.0") return true;
   const m = h.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
   if (m) {
-    const a = Number(m[1]);
-    const b = Number(m[2]);
+    const a = Number(m[1]); const b = Number(m[2]);
     if (a === 10 || a === 127 || a === 0) return true;
     if (a === 169 && b === 254) return true;
     if (a === 172 && b >= 16 && b <= 31) return true;
@@ -461,63 +459,7 @@ app.get("/api/fetch-url", async function (req, res) {
   }
 });
 
-// ---------- Past papers proxy routes ----------
-app.get("/api/papers/chuka", async function (req, res) {
-  const q = req.query.q || "calculus";
-  try {
-    const r = await fetchT("https://repository.chuka.ac.ke/server/api/discover/search/objects?query=" + encodeURIComponent(q) + "&size=10");
-    res.json(await r.json());
-  } catch (e) {
-    res.status(502).json({ error: e.message });
-  }
-});
-
-app.get("/api/papers/oai", async function (req, res) {
-  const base = String(req.query.base || "https://karuspace.karu.ac.ke/oai/request");
-  try {
-    const r = await fetchT(base + "?verb=ListRecords&metadataPrefix=oai_dc");
-    const xml = await r.text();
-    res.setHeader("Content-Type", "application/xml; charset=utf-8");
-    res.send(xml);
-  } catch (e) {
-    res.status(502).json({ error: e.message });
-  }
-});
-
-app.get("/api/papers/strathmore", async function (req, res) {
-  const target = String(req.query.url || "https://su-plus.strathmore.edu/");
-  if (!/^https?:\/\//i.test(target)) return res.status(400).json({ error: "Invalid url" });
-  try {
-    const r = await fetchT(target);
-    const html = await r.text();
-    const matches = html.matchAll(/href=["']([^"']+\.pdf(?:\?[^"']*)?)["']/gi);
-    const pdfs = Array.from(new Set(Array.from(matches).map(function (m) {
-      try { return new URL(m[1], target).href; } catch (_e) { return m[1]; }
-    })));
-    res.json({ ok: true, count: pdfs.length, pdfs: pdfs });
-  } catch (e) {
-    res.status(502).json({ error: e.message });
-  }
-});
-
-app.get("/api/papers/pdf", async function (req, res) {
-  const pdfUrl = String(req.query.url || "").trim();
-  if (!/^https?:\/\//i.test(pdfUrl)) return res.status(400).json({ error: "Invalid PDF URL" });
-  try {
-    const r = await fetchT(pdfUrl, {}, 25000);
-    if (!r.ok) return res.status(502).json({ error: "PDF HTTP " + r.status });
-    const buf = Buffer.from(await r.arrayBuffer());
-    if (buf.length < 4 || buf.subarray(0, 4).toString("ascii") !== "%PDF") {
-      return res.status(422).json({ error: "Not a valid PDF" });
-    }
-    res.setHeader("Content-Type", "application/pdf");
-    res.send(buf);
-  } catch (e) {
-    res.status(502).json({ error: e.message });
-  }
-});
-
 const PORT = process.env.PORT || 10000;
 app.listen(PORT, function () {
-  console.log("Astral Forge Proxy STREAMING (6 keys + modes + Pixabay) live on port " + PORT);
+  console.log("Astral Forge Proxy live on " + PORT);
 });
