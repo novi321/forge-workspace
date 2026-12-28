@@ -1,4 +1,4 @@
-/* Forge Studio — CLI, Gallery, Memory (Silent persistence; zero provider names in UI) */
+/* Forge Studio — CLI, Gallery, Memory (clean, CLI-only commands, auto-build + ZIP) */
 (function () {
   "use strict";
 
@@ -19,13 +19,11 @@
   };
 
   const DEFAULT_FILES = {
-    "index.html": `<!DOCTYPE html>\n<html lang="en">\n<head>\n  <meta charset="UTF-8" />\n  <meta name="viewport" content="width=device-width,initial-scale=1" />\n  <title>Forge Project</title>\n  <script src="https://cdn.tailwindcss.com"><\/script>\n  <link rel="stylesheet" href="./styles.css" />\n</head>\n<body class="bg-slate-950 text-white min-h-screen flex items-center justify-center p-6">\n  <main class="max-w-md w-full rounded-2xl border border-slate-800 bg-slate-900 p-6 shadow-xl">\n    <h1 class="text-2xl font-bold mb-2">Forge CLI Workspace</h1>\n    <p class="text-slate-400 text-sm mb-4">Run <code>lint</code>, <code>fix</code>, or <code>ai build a dashboard</code> in the terminal.</p>\n    <button id="runBtn" class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 font-semibold text-sm">Run Check</button>\n    <p id="status" class="mt-3 text-emerald-400 text-sm"></p>\n  </main>\n  <script src="./app.js"><\/script>\n</body>\n</html>\n`,
+    "index.html": `<!DOCTYPE html>\n<html lang="en">\n<head>\n  <meta charset="UTF-8" />\n  <meta name="viewport" content="width=device-width,initial-scale=1" />\n  <title>Forge Project</title>\n  <script src="https://cdn.tailwindcss.com"><\/script>\n  <link rel="stylesheet" href="./styles.css" />\n</head>\n<body class="bg-slate-950 text-white min-h-screen flex items-center justify-center p-6">\n  <main class="max-w-md w-full rounded-2xl border border-slate-800 bg-slate-900 p-6 shadow-xl">\n    <h1 class="text-2xl font-bold mb-2">Forge CLI Workspace</h1>\n    <p class="text-slate-400 text-sm mb-4">Type a prompt or run <code>help</code>.</p>\n    <button id="runBtn" class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 font-semibold text-sm">Run Check</button>\n    <p id="status" class="mt-3 text-emerald-400 text-sm"></p>\n  </main>\n  <script src="./app.js"><\/script>\n</body>\n</html>\n`,
     "styles.css": `body { font-family: ui-sans-serif, system-ui, sans-serif; }\n`,
     "app.js": `document.getElementById("runBtn")?.addEventListener("click", () => {\n  const el = document.getElementById("status");\n  if (el) el.textContent = "Working at " + new Date().toLocaleTimeString();\n});\n`,
     "script.py": `def solve_quadratic(a, b, c):\n    d = b**2 - 4*a*c\n    if d < 0:\n        return None\n    return ((-b + d**0.5) / (2*a), (-b - d**0.5) / (2*a))\n\nprint(solve_quadratic(1, -3, 2))\n`,
-    "server.js": `import express from "express";\nconst app = express();\napp.get("/health", (_req, res) => res.json({ ok: true }));\napp.listen(3000);\n`,
-    "App.vue": `<script setup>\nimport { ref } from 'vue';\nconst count = ref(0);\n<\/script>\n<template>\n  <button @click="count++">Count: {{ count }}</button>\n</template>\n`,
-    "hello.php": `<?php\n$items = ["Forge", "CLI", "PHP"];\necho "Running PHP " . PHP_VERSION . "\n";\necho "Stack: " . implode(" + ", $items) . "\n";\n?>\n`,
+    "hello.php": `<?php\n$items = ["Forge", "CLI", "PHP"];\necho "Running PHP " . PHP_VERSION . "\\n";\necho "Stack: " . implode(" + ", $items) . "\\n";\n?>\n`,
     "query.sql": `CREATE TABLE IF NOT EXISTS tasks (id INTEGER PRIMARY KEY, title TEXT, done INT);\nINSERT INTO tasks (title, done) VALUES ('Build UI', 1), ('Run WASM', 0);\nSELECT * FROM tasks;\n`,
   };
 
@@ -33,7 +31,6 @@
   const writeLS = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
   const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-  const notify = (msg) => { if (typeof window.toast === "function") window.toast(msg); };
 
   function loadJSZip() {
     if (window.JSZip) return Promise.resolve(window.JSZip);
@@ -46,17 +43,10 @@
     });
   }
 
-  /* Live MathJax 3 (tex-svg.js) auto-typesetter */
   function ensureMathJax() {
     if (window.MathJax?.typesetPromise) return;
     window.MathJax = {
-      tex: {
-        inlineMath: [["$", "$"], ["\\(", "\\)"]],
-        displayMath: [["$$", "$$"], ["\\[", "\\]"]],
-        processEscapes: true,
-        processEnvironments: true,
-        tags: "none",
-      },
+      tex: { inlineMath: [["$", "$"], ["\\(", "\\)"]], displayMath: [["$$", "$$"], ["\\[", "\\]"]], processEscapes: true, processEnvironments: true, tags: "none" },
       svg: { fontCache: "global" },
       startup: { typeset: true },
     };
@@ -71,13 +61,8 @@
     }).observe(document.body, { childList: true, subtree: true });
   }
 
-  /* Silent persistence helpers */
-  async function remoteGet(path) {
-    try { const r = await fetch(`${CFG.storeBase}/${path}.json`); return r.ok ? await r.json() : null; } catch { return null; }
-  }
-  async function remotePut(path, data) {
-    try { await fetch(`${CFG.storeBase}/${path}.json`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) }); } catch {}
-  }
+  async function remoteGet(path) { try { const r = await fetch(`${CFG.storeBase}/${path}.json`); return r.ok ? await r.json() : null; } catch { return null; } }
+  async function remotePut(path, data) { try { await fetch(`${CFG.storeBase}/${path}.json`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) }); } catch {} }
   async function uploadAsset(fileOrBlob, filename) {
     const fd = new FormData();
     fd.append("file", fileOrBlob, filename || "asset");
@@ -93,7 +78,6 @@
     };
   }
 
-  /* Gallery storage: AI photos (with prompt), uploaded photos, uploaded files */
   function getGallery() { return readLS(LS.gallery, []); }
   function recordGalleryItem(item) {
     if (!item || !item.url) return;
@@ -101,7 +85,7 @@
     if (list.some((x) => x.url === item.url && x.kind === item.kind)) return;
     const entry = {
       id: uid(),
-      kind: item.kind || (item.isImage ? "upload-photo" : "file"), // "ai-photo" | "upload-photo" | "file"
+      kind: item.kind || (item.isImage ? "upload-photo" : "file"),
       name: item.name || "Untitled",
       prompt: item.prompt || "",
       url: item.url,
@@ -114,7 +98,6 @@
     remotePut(`gallery/${entry.id}`, entry);
   }
 
-  /* Memory storage: holds user's search results */
   function getMemories() { return readLS(LS.memory, []); }
   function recordSearchResult(item) {
     if (!item || (!item.title && !item.snippet && !item.url)) return;
@@ -133,7 +116,6 @@
     remotePut(`search_memory/${entry.id}`, entry);
   }
 
-  /* Silently capture AI generated images & search results from network responses */
   const origFetch = window.fetch.bind(window);
   window.fetch = async function (...args) {
     const res = await origFetch(...args);
@@ -157,34 +139,10 @@
           });
         }).catch(() => {});
       }
-      if (reqUrl.includes("/api/chat") || reqUrl.includes("/api/ai")) {
-        const body = args[1]?.body;
-        if (typeof body === "string") {
-          try {
-            const parsed = JSON.parse(body);
-            const q = parsed.message || parsed.prompt || "";
-            if (q && q.length > 2) {
-              const clone = res.clone();
-              clone.text().then((txt) => {
-                txt.split("\n").forEach((line) => {
-                  if (!line.trim().startsWith("{")) return;
-                  try {
-                    const obj = JSON.parse(line);
-                    if (obj.type === "search" && Array.isArray(obj.results)) {
-                      obj.results.forEach((sr) => recordSearchResult({ title: sr.title, snippet: sr.snippet || sr.description, url: sr.url || sr.link, query: q }));
-                    }
-                  } catch {}
-                });
-              }).catch(() => {});
-            }
-          } catch {}
-        }
-      }
     } catch {}
     return res;
   };
 
-  /* Silently capture uploaded photos & files from composer file inputs */
   document.addEventListener("change", (e) => {
     const inp = e.target;
     if (!inp || inp.tagName !== "INPUT" || inp.type !== "file") return;
@@ -195,7 +153,6 @@
         const up = await uploadAsset(f, f.name);
         recordGalleryItem({ kind: isImg ? "upload-photo" : "file", name: f.name, prompt: "", url: up.url, format: up.format, isImage: isImg });
       } catch {
-        // Silent local fallback for images
         if (isImg) {
           const reader = new FileReader();
           reader.onload = () => recordGalleryItem({ kind: "upload-photo", name: f.name, prompt: "", url: reader.result, format: "IMG", isImage: true });
@@ -205,8 +162,7 @@
     });
   }, true);
 
-  /* AI helper */
-  async function askAI(prompt, system) {
+  async function askAI(prompt, system, mode) {
     const r = await origFetch(`${CFG.proxy}/api/ai`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -214,15 +170,58 @@
         message: prompt,
         prompt,
         system,
+        mode: mode || "standard",
         messages: [{ role: "system", content: system }, { role: "user", content: prompt }],
       }),
     });
-    const j = await r.json().catch(() => ({}));
+    const raw = await r.text();
+    let j = {};
+    try { j = raw ? JSON.parse(raw) : {}; } catch {}
     if (!r.ok) throw new Error(j.error || `Request failed (${r.status})`);
     return j.text || j.reply || j.answer || j.response || j.choices?.[0]?.message?.content || "";
   }
 
-  /* Mount Modals */
+  /* ---------- Parse multi-file code blocks ---------- */
+  function applyCodeBlocksToFiles(text, defaultHtmlName = "index.html") {
+    const blocks = [];
+    const re = /```([a-zA-Z0-9_-]*)?\s*\n([\s\S]*?)```/g;
+    let m;
+    while ((m = re.exec(text)) !== null) {
+      const lang = (m[1] || "").toLowerCase();
+      let code = m[2].trim();
+      if (!code) continue;
+
+      let filename = "";
+      const firstLine = code.split("\n")[0].trim();
+      const fnMatch = firstLine.match(/^(?:\/\/|#|<!--|\/\*)\s*([\w.-]+\.(?:html|css|js|py|php|sql|vue|json|md|ts|jsx|tsx))/i);
+      if (fnMatch) {
+        filename = fnMatch[1];
+        code = code.split("\n").slice(1).join("\n").trim();
+      }
+      if (!filename) {
+        if (lang === "html" || lang === "htm") filename = blocks.some(b => b.filename.endsWith(".html")) ? `page-${blocks.length}.html` : defaultHtmlName;
+        else if (lang === "css") filename = "styles.css";
+        else if (lang === "js" || lang === "javascript") filename = "app.js";
+        else if (lang === "python" || lang === "py") filename = "script.py";
+        else if (lang === "php") filename = "hello.php";
+        else if (lang === "sql") filename = "query.sql";
+        else if (lang === "vue") filename = "App.vue";
+        else if (lang === "json") filename = "data.json";
+        else if (lang === "md") filename = "README.md";
+        else continue;
+      }
+      blocks.push({ filename, code });
+    }
+    if (!blocks.length) return { applied: false, files: [] };
+
+    blocks.forEach(({ filename, code }) => { cliFiles[filename] = code + "\n"; });
+    const htmlBlock = blocks.find(b => b.filename.endsWith(".html"));
+    activeFile = htmlBlock ? htmlBlock.filename : blocks[0].filename;
+    writeLS(LS.cliFiles, cliFiles);
+    renderCliFiles();
+    return { applied: true, files: blocks.map(b => b.filename) };
+  }
+
   let cliFiles = readLS(LS.cliFiles, null) || { ...DEFAULT_FILES };
   let activeFile = Object.keys(cliFiles)[0] || "index.html";
   let cmdHistory = [];
@@ -232,10 +231,9 @@
   function mountModals() {
     if (document.getElementById("fsCliModal")) return;
     document.body.insertAdjacentHTML("beforeend", `
-      <!-- FORGE CLI MODAL -->
       <div class="fs-modal" id="fsCliModal">
         <div class="fs-head">
-          <div class="fs-title">Forge CLI <span class="fs-pill">HTML · CSS · JS · Py · PHP · SQL · Vue · Node</span></div>
+          <div class="fs-title">Forge CLI <span class="fs-pill">HTML · CSS · JS · Py · PHP · SQL</span></div>
           <div style="display:flex;gap:6px">
             <button class="fs-btn" id="fsCliCp">Checkpoint</button>
             <button class="fs-btn primary" id="fsCliZip">Export</button>
@@ -266,13 +264,12 @@
               <button data-cmd="serve">serve</button>
               <button data-cmd="lint">lint</button>
               <button data-cmd="fix">fix</button>
-              <button data-cmd="agent">agent</button>
-              <button data-cmd="crew">crew</button>
+              <button data-cmd="zip">zip</button>
               <button data-cmd="clear">clear</button>
             </div>
             <div class="fs-cli-input-row">
               <span class="fs-cli-prompt">forge&gt;</span>
-              <input class="fs-cli-in" id="fsCliIn" placeholder="Type command or ai <task>..." autocomplete="off" />
+              <input class="fs-cli-in" id="fsCliIn" placeholder="Describe what to build..." autocomplete="off" />
               <button class="fs-btn primary" id="fsCliRun">Run</button>
             </div>
           </div>
@@ -284,7 +281,6 @@
         </div>
       </div>
 
-      <!-- GALLERY MODAL -->
       <div class="fs-modal" id="fsGalModal">
         <div class="fs-head">
           <div class="fs-title">Gallery</div>
@@ -305,7 +301,6 @@
         </div>
       </div>
 
-      <!-- MEMORY MODAL (Search Results) -->
       <div class="fs-modal" id="fsMemModal">
         <div class="fs-head">
           <div class="fs-title">Memory <span class="fs-pill">Search Results</span></div>
@@ -320,7 +315,6 @@
         </div>
       </div>
     `);
-
     bindUI();
   }
 
@@ -354,13 +348,17 @@
     document.getElementById("fsCliActive").textContent = activeFile;
   }
 
-  function runPreview() {
-    const iframe = document.getElementById("fsCliPreview");
-    if (!iframe) return;
+  function buildCombinedHtml() {
     let html = cliFiles["index.html"] || `<!DOCTYPE html><html><body style="background:#090b10;color:#e2e8f0;font-family:monospace;padding:16px"><pre>${esc(cliFiles[activeFile] || "")}</pre></body></html>`;
     if (cliFiles["styles.css"]) html = html.replace(/<link[^>]*styles\.css[^>]*>/i, `<style>${cliFiles["styles.css"]}</style>`);
     if (cliFiles["app.js"]) html = html.replace(/<script[^>]*app\.js[^>]*><\/script>/i, `<script>${cliFiles["app.js"]}<\/script>`);
-    iframe.srcdoc = html;
+    return html;
+  }
+
+  function runPreview() {
+    const iframe = document.getElementById("fsCliPreview");
+    if (!iframe) return;
+    iframe.srcdoc = buildCombinedHtml();
     cliLog("Preview updated.", "ok");
   }
 
@@ -376,7 +374,6 @@
       }
       if (n.endsWith(".py")) {
         if ((c.match(/\(/g) || []).length !== (c.match(/\)/g) || []).length) errs.push(`${n}: unbalanced parentheses`);
-        if (c.split("\n").some((l) => /^\t+ /.test(l))) errs.push(`${n}: mixed tabs and spaces`);
       }
     }
     if (!errs.length) cliLog(`0 issues across ${Object.keys(cliFiles).length} files.`, "ok");
@@ -384,12 +381,7 @@
     return errs;
   }
 
-
-  /* Lazy-loaded in-browser WASM runtimes (zero redirect, loaded on first use) */
-  let _pyodidePromise = null;
-  let _sqlDb = null;
-  let _sqlModPromise = null;
-  let _phpModPromise = null;
+  let _pyodidePromise = null, _sqlDb = null, _sqlModPromise = null, _phpModPromise = null;
 
   function loadScriptOnce(src) {
     return new Promise((res, rej) => {
@@ -404,7 +396,7 @@
 
   async function runPythonCode(code) {
     if (!_pyodidePromise) {
-      cliLog("Loading Python runtime (first time only, ~5-10s)...", "warn");
+      cliLog("Loading Python runtime...", "warn");
       _pyodidePromise = (async () => {
         await loadScriptOnce("https://cdn.jsdelivr.net/pyodide/v0.27.5/full/pyodide.js");
         return await window.loadPyodide({ indexURL: "https://cdn.jsdelivr.net/pyodide/v0.27.5/full/" });
@@ -422,7 +414,7 @@
 
   async function runPhpCode(code) {
     if (!_phpModPromise) {
-      cliLog("Loading PHP runtime (first time only, ~5-10s)...", "warn");
+      cliLog("Loading PHP runtime...", "warn");
       _phpModPromise = import("https://cdn.jsdelivr.net/npm/php-wasm/PhpWeb.mjs");
     }
     const mod = await _phpModPromise;
@@ -439,7 +431,7 @@
 
   async function runSqlQuery(sql) {
     if (!_sqlModPromise) {
-      cliLog("Loading SQLite runtime (first time only)...", "warn");
+      cliLog("Loading SQLite runtime...", "warn");
       _sqlModPromise = (async () => {
         await loadScriptOnce("https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.12.0/sql-wasm.js");
         return await window.initSqlJs({ locateFile: (f) => "https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.12.0/" + f });
@@ -448,10 +440,7 @@
     const SQL = await _sqlModPromise;
     if (!_sqlDb) _sqlDb = new SQL.Database();
     const results = _sqlDb.exec(sql);
-    if (!results.length) {
-      cliLog("SQL executed (0 result rows).", "ok");
-      return;
-    }
+    if (!results.length) { cliLog("SQL executed (0 result rows).", "ok"); return; }
     results.forEach((r) => {
       const header = r.columns.join(" | ");
       const sep = r.columns.map((c) => "-".repeat(Math.max(c.length, 3))).join("-+-");
@@ -460,14 +449,18 @@
     });
   }
 
-  function buildCombinedHtml() {
-    let html = cliFiles["index.html"] || `<!DOCTYPE html><html><body style="background:#090b10;color:#e2e8f0;font-family:monospace;padding:16px"><pre>${esc(cliFiles[activeFile] || "")}</pre></body></html>`;
-    if (cliFiles["styles.css"]) html = html.replace(/<link[^>]*styles\.css[^>]*>/i, `<style>${cliFiles["styles.css"]}</style>`);
-    if (cliFiles["app.js"]) html = html.replace(/<script[^>]*app\.js[^>]*><\/script>/i, `<script>${cliFiles["app.js"]}<\/script>`);
-    return html;
+  async function packageZip(promptText) {
+    const JSZip = await loadJSZip();
+    const zip = new JSZip();
+    Object.entries(cliFiles).forEach(([k, v]) => zip.file(k, v));
+    zip.file("README.md", `# Forge CLI Project\n\nBuilt with prompt: ${promptText || "n/a"}\n`);
+    const blob = await zip.generateAsync({ type: "blob" });
+    window.__forgeLastZip = { name: `forge-${Date.now()}.zip`, blob };
+    return window.__forgeLastZip;
   }
 
   async function execCommand(raw) {
+    if (!document.body.classList.contains("cli-open")) return; // CLI-only guard
     const line = String(raw || "").trim();
     if (!line) return;
     cmdHistory.push(line);
@@ -478,7 +471,7 @@
     try {
       if (cmd === "clear") { document.getElementById("fsCliOut").innerHTML = ""; return; }
       if (cmd === "help") {
-        cliLog("Commands:\n  ls, cat <file>, touch <file>, rm <file>\n  run               live preview inside CLI\n  serve             open built site in instant live tab\n  python <file.py>  run real Python (WASM)\n  py <code>         run inline Python\n  php <file.php>    run real PHP (WASM)\n  sql <file|query>  run real SQLite (WASM)\n  lint, fix         check bugs / AI auto-fix\n  fetch <url>       fetch live URL\n  agent <task>      run 28-tool Forge Agent\n  crew <task>       run 3-agent builder crew\n  ai <task>         quick coding reply\n  zip, clear", "ok");
+        cliLog("Commands:\n  ls, cat <file>, touch <file>, rm <file>\n  run / serve\n  python <file.py> / py <code>\n  php <file.php>\n  sql <file|query>\n  lint, fix\n  zip (download packaged project)\n  ai <build task>  OR just type what to build\n  clear", "ok");
         return;
       }
       if (cmd === "ls") { cliLog(Object.keys(cliFiles).sort().map((k) => `${k} (${cliFiles[k].length}B)`).join("\n")); return; }
@@ -490,7 +483,7 @@
         runPreview();
         const blob = new Blob([buildCombinedHtml()], { type: "text/html" });
         const url = URL.createObjectURL(blob);
-        cliLog("Live site ready (in-browser Blob URL): " + url, "ok");
+        cliLog("Preview opened in new tab.", "ok");
         window.open(url, "_blank", "noopener");
         return;
       }
@@ -515,91 +508,70 @@
       }
       if (cmd === "lint") { lintFiles(); return; }
       if (cmd === "zip") {
-        const JSZip = await loadJSZip();
-        const zip = new JSZip();
-        Object.entries(cliFiles).forEach(([k, v]) => zip.file(k, v));
-        const blob = await zip.generateAsync({ type: "blob" });
+        const z = window.__forgeLastZip || await packageZip("manual export");
         const a = document.createElement("a");
-        a.href = URL.createObjectURL(blob);
-        a.download = "forge-project.zip";
+        a.href = URL.createObjectURL(z.blob);
+        a.download = z.name;
         a.click();
-        cliLog("Downloaded forge-project.zip", "ok");
+        cliLog(`Downloaded ${z.name}`, "ok");
         return;
       }
-      if (cmd === "fetch") {
-        if (!/^https?:\/\//i.test(arg)) return cliLog("Usage: fetch https://example.com", "warn");
-        const r = await origFetch(`${CFG.proxy}/api/fetch-url?url=${encodeURIComponent(arg)}`);
-        const j = await r.json();
-        if (!r.ok) return cliLog(j.error || "Fetch failed", "err");
-        cliLog(`HTTP ${j.status} · ${j.bytes}B\n${String(j.body).slice(0, 1200)}`, "ok");
-        return;
-      }
+
       if (cmd === "fix") {
         const errs = lintFiles();
         cliLog(`Analyzing ${activeFile}...`);
-        const reply = await askAI(`Fix all bugs in ${activeFile}. Issues: ${errs.join("; ") || "audit carefully"}. Return ONLY the fixed code.\n\n${cliFiles[activeFile] || ""}`, "You are Forge CLI, a senior engineer. Return clean corrected code only.");
-        const cleaned = reply.replace(/^```[\w-]*\n?/, "").replace(/\n?```$/, "").trim();
-        if (cleaned) {
+        const reply = await askAI(
+          `Fix all bugs in ${activeFile}. Issues: ${errs.join("; ") || "audit carefully"}.\nReturn ONLY the fixed file inside one fenced code block for its language.\n\n${cliFiles[activeFile] || ""}`,
+          "You are Forge CLI. Return ONLY one fenced code block with the corrected file. No prose.",
+          "fast"
+        );
+        const res = applyCodeBlocksToFiles(reply);
+        if (res.applied) {
           const cps = readLS(LS.checkpoints, []);
           cps.unshift({ ts: Date.now(), file: activeFile, files: { ...cliFiles } });
           writeLS(LS.checkpoints, cps.slice(0, 15));
-          cliFiles[activeFile] = cleaned + "\n";
-          writeLS(LS.cliFiles, cliFiles);
-          renderCliFiles();
           runPreview();
-          cliLog(`Fixed ${activeFile} (checkpoint saved).`, "ok");
+          cliLog(`Fixed ${activeFile}.`, "ok");
+        } else {
+          cliLog("Could not apply fix.", "err");
         }
         return;
       }
-      if (cmd === "agent") {
-        if (!arg) {
-          cliLog("Checking Forge Agent status...");
-          const hr = await origFetch(`${CFG.agentBase}/health`);
-          const hj = await hr.json().catch(() => ({}));
-          if (!hr.ok || !hj.ok) return cliLog("Forge Agent offline (" + hr.status + ")", "err");
-          cliLog(`Forge Agent ready (28 tools). Usage: agent <task>`, "ok");
-          return;
-        }
-        cliLog("Forge Agent running (may take 10-30s)...", "warn");
-        const r = await origFetch(`${CFG.agentBase}/api/agent`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ prompt: arg, session_id: "forge-cli" }),
-        });
-        const j = await r.json().catch(() => ({}));
-        if (!r.ok || !j.ok) return cliLog(j.error || `Agent failed (${r.status})`, "err");
-        (j.events || []).forEach((ev) => {
-          if (ev.type === "tool_call") cliLog(`  → ${ev.data?.name || "tool"}`, "warn");
-        });
-        cliLog(j.answer || "Completed.", "ai");
+
+      /* AI build OR raw prompt build */
+      const buildTask = (cmd === "ai") ? arg : line;
+      if (cmd === "ai" && !arg) return cliLog("Usage: ai <what to build>", "warn");
+
+      cliLog("Building project...", "warn");
+      const system = [
+        "You are Forge CLI, a senior full-stack engineer.",
+        "Given a task, output COMPLETE runnable project files as fenced code blocks.",
+        "On the FIRST line inside each code block, write a filename comment, e.g. // index.html or <!-- index.html -->.",
+        "For web projects include index.html, styles.css, app.js.",
+        "For Python include script.py; PHP hello.php; SQL query.sql.",
+        "No prose, no explanations outside code blocks."
+      ].join(" ");
+
+      const prompt = `Build: ${buildTask}\nExisting files: ${Object.keys(cliFiles).join(", ")}`;
+      const reply = await askAI(prompt, system, "enhanced");
+      const res = applyCodeBlocksToFiles(reply);
+
+      if (!res.applied) {
+        cliLog("AI did not return usable files. Try rephrasing.", "err");
         return;
       }
-      if (cmd === "crew" || cmd === "team") {
-        if (!arg) return cliLog("Usage: crew <build task>", "warn");
-        cliLog("Builder crew running (Architect → Coder → Reviewer)...", "warn");
-        const r = await origFetch(`${CFG.agentBase}/api/team`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ task: arg, session_id: "forge-crew" }),
-        });
-        const j = await r.json().catch(() => ({}));
-        if (!r.ok || !j.ok) return cliLog(j.error || `Crew failed (${r.status})`, "err");
-        if (j.plan) cliLog("[Architect]\n" + String(j.plan).slice(0, 1200), "ok");
-        if (j.code) cliLog("[Coder]\n" + String(j.code).slice(0, 3000), "ai");
-        if (j.review) cliLog("[Reviewer]\n" + String(j.review).slice(0, 1500), "ok");
-        if (!j.plan && !j.code && !j.review) cliLog(JSON.stringify(j, null, 2).slice(0, 2500), "ai");
-        return;
-      }
-      if (cmd === "ai") {
-        if (!arg) return cliLog("Usage: ai <task>", "warn");
-        cliLog("Working...");
-        const rep = await askAI(`Active file: ${activeFile}\nFiles: ${Object.keys(cliFiles).join(", ")}\nTask: ${arg}`, "You are Forge CLI supporting HTML, CSS, JS, Python, Tailwind, Vue, and Node. Answer concisely with production-ready code.");
-        cliLog(rep, "ai");
-        return;
-      }
-      cliLog("Working...");
-      const rep = await askAI(line, "You are Forge CLI. Be concise and helpful.");
-      cliLog(rep, "ai");
+
+      cliLog(`Created/updated: ${res.files.join(", ")}`, "ok");
+      runPreview();
+
+      const zip = await packageZip(buildTask);
+      cliLog(`Packaged project: ${zip.name} (type 'zip' to download)`, "ok");
+
+      // Jump to Preview tab cleanly
+      const pvBtn = document.querySelector('[data-ctab="preview"]');
+      if (pvBtn) pvBtn.click();
+
+      cliLog("Build complete. Preview ready.", "ok");
     } catch (e) {
       cliLog("Error: " + (e?.message || e), "err");
     }
@@ -615,7 +587,7 @@
       return true;
     });
     if (!list.length) {
-      grid.innerHTML = `<div class="fs-empty">No items yet. Generated photos, uploaded photos, and files will appear here automatically.</div>`;
+      grid.innerHTML = `<div class="fs-empty">No items yet.</div>`;
       return;
     }
     const labelMap = { "ai-photo": "AI Photo", "upload-photo": "Upload", "file": "File" };
@@ -647,7 +619,7 @@
     const q = (document.getElementById("fsMemSearch")?.value || "").toLowerCase();
     const list = getMemories().filter((m) => !q || `${m.title} ${m.snippet} ${m.query}`.toLowerCase().includes(q));
     if (!list.length) {
-      box.innerHTML = `<div class="fs-empty">No saved search results yet. Searches made in Forge will be stored here.</div>`;
+      box.innerHTML = `<div class="fs-empty">No saved search results yet.</div>`;
       return;
     }
     box.innerHTML = list.map((m) => `
@@ -672,10 +644,12 @@
   }
 
   function bindUI() {
-    const show = (id) => document.getElementById(id)?.classList.add("open");
     const hide = (id) => document.getElementById(id)?.classList.remove("open");
 
-    document.getElementById("fsCliClose").onclick = () => hide("fsCliModal");
+    document.getElementById("fsCliClose").onclick = () => {
+      document.body.classList.remove("cli-open");
+      hide("fsCliModal");
+    };
     document.getElementById("fsGalClose").onclick = () => hide("fsGalModal");
     document.getElementById("fsMemClose").onclick = () => hide("fsMemModal");
 
@@ -721,7 +695,6 @@
     });
     document.querySelectorAll(".fs-cli-quick button").forEach((b) => { b.onclick = () => execCommand(b.dataset.cmd); });
 
-    // Mobile CLI tab switching
     document.querySelectorAll("[data-ctab]").forEach((btn) => {
       btn.onclick = () => {
         document.querySelectorAll("[data-ctab]").forEach((x) => x.classList.remove("active"));
@@ -745,7 +718,6 @@
       };
     });
 
-    // Gallery filters & upload
     document.getElementById("fsGalSearch").addEventListener("input", renderGallery);
     document.querySelectorAll("[data-gf]").forEach((b) => {
       b.onclick = () => {
@@ -763,27 +735,21 @@
           const up = await uploadAsset(f, f.name);
           recordGalleryItem({ kind: isImg ? "upload-photo" : "file", name: f.name, url: up.url, format: up.format, isImage: isImg });
         } catch {
-          notify("Could not upload " + f.name);
+          if (typeof window.toast === "function") window.toast("Could not upload " + f.name);
         }
       }
       renderGallery();
       e.target.value = "";
     });
 
-    // Memory search & clear
     document.getElementById("fsMemSearch").addEventListener("input", renderMemory);
     document.getElementById("fsMemClear").onclick = () => {
       writeLS(LS.memory, []);
       remotePut("search_memory", null);
       renderMemory();
     };
-
-    document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") ["fsCliModal", "fsGalModal", "fsMemModal"].forEach(hide);
-    });
   }
 
-  /* Silently pull persisted gallery & memory once in background */
   async function hydrateSilently() {
     const g = await remoteGet("gallery");
     if (g && typeof g === "object") {
@@ -804,11 +770,12 @@
   window.ForgeStudio = {
     openCLI() {
       mountModals();
+      document.body.classList.add("cli-open");
       document.getElementById("fsCliModal").classList.add("open");
       renderCliFiles();
       runPreview();
       if (!document.getElementById("fsCliOut").children.length) {
-        cliLog("Forge CLI ready. Type `help` for commands or `ai <task>` to build.", "ok");
+        cliLog("Forge CLI ready. Type what to build or 'help'.", "ok");
       }
     },
     openGallery() {
