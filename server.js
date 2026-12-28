@@ -1,4 +1,3 @@
-
 /* Astral Forge Proxy — FAST TRUE STREAMING (backtick-free for mobile copy/paste)
  * Uses Gemini 3.5 Flash Lite (:streamGenerateContent?alt=sse) + Pixabay (IMG_KEY_PIXABAY).
  */
@@ -7,7 +6,7 @@ const cors = require("cors");
 
 const app = express();
 app.use(cors());
-app.use(express.json({ limit: "2mb" }));
+app.use(express.json({ limit: "10mb" }));
 
 const GEMINI = {
   url: "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
@@ -61,11 +60,30 @@ function healthHandler(_req, res) {
 app.get("/health", healthHandler);
 app.get("/api/health", healthHandler);
 
-async function askGemini(prompt, system) {
+function buildUserParts(text, images) {
+  const parts = [];
+  if (text) parts.push({ text: text });
+  if (Array.isArray(images)) {
+    for (let i = 0; i < Math.min(images.length, 4); i++) {
+      const im = images[i];
+      if (im && im.data) {
+        parts.push({
+          inlineData: {
+            mimeType: im.mimeType || "image/jpeg",
+            data: im.data,
+          },
+        });
+      }
+    }
+  }
+  return parts;
+}
+
+async function askGemini(prompt, system, images) {
   if (!GEMINI.key) throw new Error("AI_KEY_1 missing in Render Environment");
   const body = {
     systemInstruction: { parts: [{ text: system }] },
-    contents: [{ role: "user", parts: [{ text: prompt }] }],
+    contents: [{ role: "user", parts: buildUserParts(prompt, images) }],
     generationConfig: { temperature: 0.4, maxOutputTokens: 2048 },
   };
   const r = await fetchT(
@@ -116,7 +134,7 @@ app.post("/api/ai", async function (req, res) {
     b.system ||
     "You are Forge AI. Use valid LaTeX ($...$ and $$...$$) for math. Be clear and concise.";
   try {
-    const out = await askGemini(fullPrompt, sysPrompt);
+    const out = await askGemini(fullPrompt, sysPrompt, b.images || []);
     res.json({ ok: true, provider: "gemini_1", text: out.text, usage: out.usage });
   } catch (e) {
     console.error("[/api/ai error]", e.message);
@@ -160,7 +178,7 @@ app.post("/api/chat", async function (req, res) {
     "You are Forge AI. Use valid LaTeX ($...$ and $$...$$) for math. Be clear and concise.";
   const fullPrompt = (hist ? hist + "\n" : "") + "User: " + userText;
 
-  if (thinking) send({ type: "thinking", text: "Thinking..." });
+  // Real thoughts stream directly via part.thought from Gemini thinkingConfig
 
   try {
     const upstream = await fetch(GEMINI.streamUrl, {
@@ -171,8 +189,12 @@ app.post("/api/chat", async function (req, res) {
       },
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: sysPrompt }] },
-        contents: [{ role: "user", parts: [{ text: fullPrompt }] }],
-        generationConfig: { temperature: 0.4, maxOutputTokens: 2048 },
+        contents: [{ role: "user", parts: buildUserParts(fullPrompt, b.images || []) }],
+        generationConfig: {
+          temperature: 0.4,
+          maxOutputTokens: 3072,
+          thinkingConfig: { includeThoughts: thinking },
+        },
       }),
       signal: ctrl.signal,
     });
