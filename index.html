@@ -1,4 +1,4 @@
-
+```html
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -656,6 +656,12 @@ input[type="radio"] { display: none !important; }
 }
 .top-new-chat-pill:hover { background: rgba(255,255,255,0.12); }
 
+
+/* cli-mobile-fix */
+.fs-cli-in{min-width:0!important;flex:1 1 auto!important}
+.fs-cli-input-row{gap:6px!important;padding-right:8px!important}
+.fs-cli-input-row button{flex-shrink:0!important}
+.fs-cli-bar-file{max-width:45vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 </style>
   <script>
     window.MathJax = {
@@ -3448,7 +3454,8 @@ Engineering & LaTeX standards:
     writeLS(LS.cmdHistory, cmdHistory);
     histIdx = cmdHistory.length;
     cliLog(`forge> ${line}`, "cmd");
-    const [cmd, ...rest] = line.split(/\s+/);
+    const [rawCmd, ...rest] = line.split(/\s+/);
+    const cmd = (rawCmd || "").toLowerCase();
     const arg = rest.join(" ");
     try {
       if (cmd === "clear") { document.getElementById("fsCliOut").innerHTML = ""; return; }
@@ -3560,13 +3567,15 @@ Engineering & LaTeX standards:
         const j = await r.json().catch(() => ({}));
         if (!r.ok || !j.ok) return cliLog(j.error || `Crew failed (${r.status})`, "err");
         if (j.plan) cliLog("[Architect]\n" + String(j.plan).slice(0, 1200), "ok");
-        if (j.code) cliLog("[Coder]\n" + String(j.code).slice(0, 3000), "ai");
+        const coderOut = j.implementation || j.code || "";
+        if (coderOut) cliLog("[Coder]\n" + String(coderOut).slice(0, 3000), "ai");
         if (j.review) cliLog("[Reviewer]\n" + String(j.review).slice(0, 1500), "ok");
-        if (!j.plan && !j.code && !j.review) cliLog(JSON.stringify(j, null, 2).slice(0, 2500), "ai");
+        if (!j.plan && !coderOut && !j.review) cliLog(JSON.stringify(j, null, 2).slice(0, 2500), "ai");
         return;
       }
       const buildPromptSys = [
         "You are Forge CLI, a senior full-stack engineer built by Astral Technologies.",
+        "NEVER invent fake CLI commands like forge init or forge deploy. Output complete runnable files directly using ```lang:filename blocks.",
         "If the task is a website, web app, landing page, dashboard, UI, game, or tool: ALWAYS output index.html, styles.css, app.js as fenced code blocks.",
         "For Python-only tasks, output script.py. For PHP, hello.php. For SQL, query.sql.",
         "On the FIRST line inside each code block, write a filename comment, e.g. // app.js or <!-- index.html -->.",
@@ -5251,3 +5260,4 @@ Engineering & LaTeX standards:
 </script>
 </body>
 </html>
+```
