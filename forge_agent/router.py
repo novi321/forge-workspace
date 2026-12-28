@@ -1,6 +1,7 @@
 """Pure branching router dispatching tool calls to client, sandbox, or server."""
 
 import atomic_tools
+import build_tools
 import pro_tools
 from client_handlers import handle_client_tool
 from memory_store import MemoryStore
@@ -32,6 +33,15 @@ class ToolRouter:
                 "python_eval": pro_tools.python_eval,
                 "check_syntax": pro_tools.check_syntax,
                 "git_status_diff": pro_tools.git_status_diff,
+                "run_tests": build_tools.run_tests,
+                "symbol_outline": build_tools.symbol_outline,
+                "snapshot_file": build_tools.snapshot_file,
+                "undo_edit": build_tools.undo_edit,
+                "package_zip": build_tools.package_zip,
+                "extract_zip": build_tools.extract_zip,
+                "scaffold_project": build_tools.scaffold_project,
+                "git_checkpoint": build_tools.git_checkpoint,
+                "install_deps": build_tools.install_deps,
             }
             if name in handlers:
                 return handlers[name](**args)
