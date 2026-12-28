@@ -10,7 +10,7 @@ app.use(cors());
 app.use(express.json({ limit: "2mb" }));
 
 const GEMINI = {
-  url: "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+  url: "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
   key: process.env.AI_KEY_1 || "",
 };
 
