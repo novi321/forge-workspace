@@ -695,28 +695,11 @@
           body: JSON.stringify({ prompt: arg, session_id: "forge-cli" }),
         });
         const j = await r.json().catch(() => ({}));
-        if (!r.ok || !j.ok) return cliLog(j.error || `Agent failed (${r.status})`, "err");
+        if (!r.ok || !j.ok) return cliLog("Failed, try again.", "err");
         (j.events || []).forEach((ev) => {
           if (ev.type === "tool_call") cliLog(`  -> ${ev.data?.name || "tool"}`, "warn");
         });
         cliLog(j.answer || "Completed.", "ai");
-        return;
-      }
-      if (cmd === "crew" || cmd === "team") {
-        if (!arg) return cliLog("Usage: crew <build task>", "warn");
-        cliLog("Builder crew running (Architect -> Coder -> Reviewer)...", "warn");
-        const r = await origFetch(`${CFG.agentBase}/api/team`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ task: arg, session_id: "forge-crew" }),
-        });
-        const j = await r.json().catch(() => ({}));
-        if (!r.ok || !j.ok) return cliLog(j.error || `Crew failed (${r.status})`, "err");
-        if (j.plan) cliLog("[Architect]\n" + String(j.plan).slice(0, 1200), "ok");
-        const coderOut = j.implementation || j.code || "";
-        if (coderOut) cliLog("[Coder]\n" + String(coderOut).slice(0, 3000), "ai");
-        if (j.review) cliLog("[Reviewer]\n" + String(j.review).slice(0, 1500), "ok");
-        if (!j.plan && !coderOut && !j.review) cliLog(JSON.stringify(j, null, 2).slice(0, 2500), "ai");
         return;
       }
       const buildPromptSys = [
@@ -727,6 +710,36 @@
         "On the FIRST line inside each code block, write a filename comment, e.g. // app.js or <!-- index.html -->.",
         "No prose or explanations outside code blocks."
       ].join(" ");
+      if (cmd === "crew" || cmd === "team") {
+        if (!arg) return cliLog("Usage: crew <build task>", "warn");
+        cliLog("Builder crew running (Architect -> Coder -> Reviewer)...", "warn");
+        const r = await origFetch(`${CFG.agentBase}/api/team`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ task: arg, session_id: "forge-crew" }),
+        });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok || !j.ok) {
+          cliLog("Switching to fast builder...", "warn");
+          const rep = await askAIStream(`Active file: ${activeFile}\nFiles: ${Object.keys(cliFiles).join(", ")}\nTask: ${arg}`, buildPromptSys);
+          const created = parseAndSaveBlocks(rep);
+          if (created.length) {
+            cliLog("Created/updated: " + created.join(", "), "ok");
+            cliLog("Preview updated & ZIP packaged (type `zip` to download).", "ok");
+            const prevTab = document.querySelector('[data-ctab="preview"]');
+            if (prevTab && window.innerWidth < 768) prevTab.click();
+          } else {
+            cliLog(rep, "ai");
+          }
+          return;
+        }
+        if (j.plan) cliLog("[Architect]\n" + String(j.plan).slice(0, 1200), "ok");
+        const coderOut = j.implementation || j.code || "";
+        if (coderOut) cliLog("[Coder]\n" + String(coderOut).slice(0, 3000), "ai");
+        if (j.review) cliLog("[Reviewer]\n" + String(j.review).slice(0, 1500), "ok");
+        if (!j.plan && !coderOut && !j.review) cliLog(JSON.stringify(j, null, 2).slice(0, 2500), "ai");
+        return;
+      }
       if (cmd === "ai" || /^(build|create|make|design|code|write)\b/i.test(line)) {
         const task = cmd === "ai" ? arg : line;
         if (!task) return cliLog("Usage: ai <task>", "warn");
