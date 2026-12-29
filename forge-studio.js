@@ -454,8 +454,8 @@
         if (!/<\/html>/i.test(c)) errs.push(`${n}: missing </html>`);
       }
       if (n.endsWith(".py")) {
-        if ((c.match(/\(/g) \vert{}\vert{} []).length !== (c.match(/\)/g) || []).length) errs.push(`${n}: unbalanced parentheses`);
-        if (c.split("\n").some((l) => /^\t+ /.test(l))) errs.push(`${n}: mixed tabs and spaces`);
+        if (c.split("(").length !== c.split(")").length) errs.push(n + ": unbalanced parentheses");
+        if (c.split(String.fromCharCode(10)).some((l) => l.startsWith(String.fromCharCode(9) + " "))) errs.push(n + ": mixed tabs and spaces");
       }
     }
     if (!errs.length) cliLog(`0 issues across ${Object.keys(cliFiles).length} files.`, "ok");
