@@ -1,3 +1,4 @@
+
 const LONG_PASTE_LIMIT = 200;
     let attachments = [];
     let docxCount = 1;
@@ -1029,8 +1030,6 @@ const LONG_PASTE_LIMIT = 200;
 
       const low = text.toLowerCase();
       if (low.startsWith('/exam')) { inp.value = ''; openExamHub(); return; }
-      if (low.startsWith('/call')) { inp.value = ''; startCall('audio'); return; }
-      if (low.startsWith('/video')) { inp.value = ''; startCall('video'); return; }
 
       document.body.classList.remove('empty-home');
       const chat = getActiveChat();
@@ -1079,6 +1078,7 @@ const LONG_PASTE_LIMIT = 200;
       const isSheets = chosenAgent === 'AI Sheets';
 
       inp.value = '';
+      inp.blur();
       attachments = [];
       clearAgent();
       renderTray();
@@ -1302,8 +1302,12 @@ Engineering & LaTeX standards:
       } catch (err) {
         if (err?.name === 'AbortError') {
           think.end('Stopped');
+        } else if (isNetworkError(err)) {
+          queuePendingPrompt({ text: userText, mode: modeUsed, agent: chosenAgent });
+          bodyEl.innerHTML = `<div class="forge-reply"><span class="offline-retry-badge">Waiting for connection… will resend automatically.</span></div>`;
+          think.end('Waiting');
         } else {
-          bodyEl.innerHTML = `<div class="forge-reply" style="color:#fca5a5;">${escapeHtml(String(err?.message || err))}</div>`;
+          bodyEl.innerHTML = `<div class="forge-reply" style="color:#fca5a5;">Failed, try again.</div>`;
           think.end('Failed');
         }
       } finally {
@@ -1384,3 +1388,134 @@ Engineering & LaTeX standards:
         });
       }
     })();
+
+
+    /* ─── OFFLINE AUTO-QUEUE & AUTO-RESEND ─── */
+    const PENDING_LS = 'forge_pending_queue_v1';
+    function isNetworkError(err) {
+      if (!navigator.onLine) return true;
+      const m = String(err && err.message || err || '').toLowerCase();
+      return m.includes('failed to fetch') || m.includes('networkerror') || m.includes('load failed') || m.includes('network request failed');
+    }
+    function readPendingQueue() {
+      try { return JSON.parse(localStorage.getItem(PENDING_LS) || '[]'); } catch { return []; }
+    }
+    function writePendingQueue(q) {
+      try { localStorage.setItem(PENDING_LS, JSON.stringify(q.slice(-10))); } catch {}
+    }
+    function queuePendingPrompt(item) {
+      const q = readPendingQueue();
+      q.push({ text: item.text, mode: item.mode || 'Fast', agent: item.agent || '', ts: Date.now() });
+      writePendingQueue(q);
+    }
+    let _flushingQueue = false;
+    async function flushPendingResendQueue() {
+      if (_flushingQueue || !navigator.onLine) return;
+      const q = readPendingQueue();
+      if (!q.length) return;
+      _flushingQueue = true;
+      try {
+        const next = q.shift();
+        writePendingQueue(q);
+        const inp = document.getElementById('promptInput');
+        if (inp && next && next.text) {
+          toast('Back online — resending message…');
+          if (next.mode && typeof setEnhanceLevel === 'function') setEnhanceLevel(next.mode);
+          inp.value = next.text;
+          await submitPrompt();
+        }
+      } finally {
+        _flushingQueue = false;
+        if (readPendingQueue().length && navigator.onLine) {
+          setTimeout(flushPendingResendQueue, 1200);
+        }
+      }
+    }
+    window.addEventListener('online', () => { setTimeout(flushPendingResendQueue, 600); });
+    setTimeout(() => { if (navigator.onLine && readPendingQueue().length) flushPendingResendQueue(); }, 2000);
+
+    /* ─── USER BUBBLE LONG-PRESS (Touch Hold) & RIGHT-CLICK COPY / EDIT POPUP ─── */
+    let _userPopEl = null;
+    function dismissUserPop() {
+      if (_userPopEl && _userPopEl.parentNode) _userPopEl.parentNode.removeChild(_userPopEl);
+      _userPopEl = null;
+    }
+    function extractUserBubbleText(bubble) {
+      const clone = bubble.cloneNode(true);
+      clone.querySelectorAll('.user-action-pop, .agent-chip, .attached-chip').forEach(el => el.remove());
+      return (clone.innerText || clone.textContent || '').trim();
+    }
+    function showUserBubblePop(bubble) {
+      dismissUserPop();
+      const raw = extractUserBubbleText(bubble);
+      if (!raw) return;
+      const pop = document.createElement('div');
+      pop.className = 'user-action-pop';
+      pop.innerHTML = `
+        <button class="user-action-btn" data-uact="edit" title="Edit">
+          <svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>
+          <span>Edit</span>
+        </button>
+        <button class="user-action-btn" data-uact="copy" title="Copy">
+          <svg viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+          <span>Copy</span>
+        </button>
+      `;
+      pop.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        const act = ev.target.closest('[data-uact]')?.dataset.uact;
+        if (act === 'copy') {
+          navigator.clipboard?.writeText(raw).then(() => toast('Copied')).catch(() => toast('Copy unavailable'));
+        } else if (act === 'edit') {
+          const inp = document.getElementById('promptInput');
+          if (inp) {
+            inp.value = raw;
+            inp.focus();
+            inp.setSelectionRange(raw.length, raw.length);
+            if (typeof onComposerInput === 'function') onComposerInput();
+          }
+        }
+        dismissUserPop();
+      });
+      bubble.appendChild(pop);
+      _userPopEl = pop;
+    }
+
+    (function bindUserBubbleLongPress() {
+      let pressTimer = null;
+      let startX = 0, startY = 0;
+      document.addEventListener('touchstart', (e) => {
+        const bubble = e.target.closest?.('.user-bubble');
+        if (!bubble || e.target.closest('.user-action-pop')) return;
+        const t = e.touches && e.touches[0];
+        startX = t ? t.clientX : 0;
+        startY = t ? t.clientY : 0;
+        clearTimeout(pressTimer);
+        pressTimer = setTimeout(() => { showUserBubblePop(bubble); }, 450);
+      }, { passive: true });
+      document.addEventListener('touchmove', (e) => {
+        const t = e.touches && e.touches[0];
+        if (!t) return;
+        if (Math.hypot(t.clientX - startX, t.clientY - startY) > 12) clearTimeout(pressTimer);
+      }, { passive: true });
+      document.addEventListener('touchend', () => clearTimeout(pressTimer), { passive: true });
+      document.addEventListener('touchcancel', () => clearTimeout(pressTimer), { passive: true });
+      document.addEventListener('contextmenu', (e) => {
+        const bubble = e.target.closest?.('.user-bubble');
+        if (!bubble) return;
+        e.preventDefault();
+        showUserBubblePop(bubble);
+      });
+      document.addEventListener('click', (e) => {
+        if (_userPopEl && !e.target.closest?.('.user-action-pop')) dismissUserPop();
+      });
+    })();
+
+    /* Sync composer dim/focus class cleanly on mobile & desktop */
+    (function syncComposerFocus() {
+      const inp = document.getElementById('promptInput');
+      const box = inp?.closest('.composer-box');
+      if (!inp || !box) return;
+      inp.addEventListener('focus', () => box.classList.add('is-focused'));
+      inp.addEventListener('blur', () => box.classList.remove('is-focused'));
+    })()
