@@ -327,9 +327,18 @@
   <button class="scroll-down-fab hidden" id="scrollDownFab" title="Scroll to bottom" onclick="document.getElementById('scrollArea').scrollTo({top:999999,behavior:'smooth'})">
     <svg class="icon" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
   </button>
-    <script src="./forge-app.js?v=3"></script>
-  <script src="./forge-studio.js?v=3"></script>
-  <script src="./astral-hub.js?v=3"></script>
+  <script>
+    window.__forgeStudioErr = '';
+    window.addEventListener('error', function(e){
+      var f = (e && e.filename) ? e.filename : '';
+      if (!window.__forgeStudioErr && (!f || f.indexOf('forge-studio') !== -1 || f.indexOf('forge-app') !== -1)) {
+        window.__forgeStudioErr = (e.message || 'Script error') + ' (line ' + (e.lineno || '?') + ') [' + (f.split('/').pop().split('?')[0] || 'inline') + ']';
+      }
+    });
+  </script>
+  <script src="./forge-app.js?v=4"></script>
+  <script src="./forge-studio.js?v=4" onerror="window.__forgeStudioErr='forge-studio.js failed to load (network/404)'"></script>
+  <script src="./astral-hub.js?v=4"></script>
   <script>
     (function(){
       var sz = parseFloat(localStorage.getItem('forge_font_px') || '14');
@@ -354,7 +363,7 @@
           document.body.classList.add('cli-open');
           return;
         }
-        if (typeof window.toast === 'function') window.toast('Failed, try again.');
+        alert(window.__forgeStudioErr || 'ForgeStudio not initialized (check forge-studio.js version)');
       };
     })();
   </script>
