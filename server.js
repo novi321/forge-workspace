@@ -416,7 +416,7 @@ app.post("/api/chat", async function (req, res) {
   const wantSearch = b.enableSearch === true || mode === "standard" || mode === "enhanced";
   let sources = [];
   if (wantSearch && !b.images?.length) {
-    sources = await ddgSearch(userText.slice(0, 120), mode === "enhanced" ? 8 : 5);
+    sources = await Promise.race([ddgSearch(userText.slice(0, 120), mode === "enhanced" ? 8 : 5), new Promise(function (resolve) { setTimeout(function () { resolve([]); }, 2500); })]);
     if (sources.length) {
       send({ type: "search", queries: [userText.slice(0, 80)], sources: sources });
     }
@@ -432,18 +432,28 @@ app.post("/api/chat", async function (req, res) {
 
   for (let k = 0; k < keys.length && !closed && !streamed; k++) {
     try {
-      const upstream = await fetch(GEMINI_STREAM, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-goog-api-key": keys[k] },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: sysPrompt }] },
-          contents: [{ role: "user", parts: buildUserParts(fullPrompt, b.images || []) }],
-          generationConfig: { maxOutputTokens: maxTokens },
-        }),
-        signal: ctrl.signal,
-      });
+      const keyCtrl = new AbortController();
+      const keyTimer = setTimeout(function () { keyCtrl.abort(); }, 5000);
+      const onClientAbort = function () { keyCtrl.abort(); };
+      ctrl.signal.addEventListener("abort", onClientAbort, { once: true });
+      let upstream;
+      try {
+        upstream = await fetch(GEMINI_STREAM, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-goog-api-key": keys[k] },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: sysPrompt }] },
+            contents: [{ role: "user", parts: buildUserParts(fullPrompt, b.images || []) }],
+            generationConfig: { maxOutputTokens: maxTokens },
+          }),
+          signal: keyCtrl.signal,
+        });
+      } finally {
+        clearTimeout(keyTimer);
+        ctrl.signal.removeEventListener("abort", onClientAbort);
+      }
 
-      if (!upstream.ok || !upstream.body) continue;
+      if (!upstream || !upstream.ok || !upstream.body) continue;
 
       const reader = upstream.body.getReader();
       const decoder = new TextDecoder();
