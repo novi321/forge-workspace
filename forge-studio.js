@@ -822,7 +822,7 @@
     const show = (id) => document.getElementById(id)?.classList.add("open");
     const hide = (id) => document.getElementById(id)?.classList.remove("open");
 
-    document.getElementById("fsCliClose").onclick = () => { hide("fsCliModal"); document.body.classList.remove("cli-open"); };
+    document.getElementById("fsCliClose").onclick = () => { const m = document.getElementById("fsCliModal"); if (m) m.style.display = ""; hide("fsCliModal"); document.body.classList.remove("cli-open"); };
     document.getElementById("fsGalClose").onclick = () => hide("fsGalModal");
     document.getElementById("fsMemClose").onclick = () => hide("fsMemModal");
 
@@ -975,7 +975,8 @@
   window.ForgeStudio = {
     openCLI() {
       mountModals();
-      document.getElementById("fsCliModal").classList.add("open");
+      const m = document.getElementById("fsCliModal");
+      if (m) { m.classList.add("open"); m.style.display = "flex"; m.style.zIndex = "99999"; }
       document.body.classList.add("cli-open");
       renderCliFiles();
       runPreview();
