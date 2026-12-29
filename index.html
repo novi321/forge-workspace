@@ -20,9 +20,9 @@
   <script defer src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 
-    <link rel="stylesheet" href="./forge-styles.css" />
-  <link rel="stylesheet" href="./forge-studio.css" />
-  <link rel="stylesheet" href="./astral-hub.css" />
+    <link rel="stylesheet" href="./forge-styles.css?v=3" />
+  <link rel="stylesheet" href="./forge-studio.css?v=3" />
+  <link rel="stylesheet" href="./astral-hub.css?v=3" />
   <style>
     :root { --forge-cli-font: 14px; --forge-agent-font: 14.5px; --forge-cli-zoom: 13.5px; }
     .fs-cli-out, .fs-cli-out * { font-size: var(--forge-cli-zoom) !important; line-height: 1.55 !important; }
@@ -85,7 +85,7 @@
       <button class="sb-item" onclick="openExamHub(); toggleSidebar(false)">Exam Hub</button>
       <button class="sb-item" onclick="switchNav('sites'); toggleSidebar(false)">Sites & Files</button>
       <div class="sb-section" style="margin-top:10px">Workspace</div>
-      <button class="sb-item" onclick="window.ForgeStudio.openCLI(); toggleSidebar(false)">CLI</button>
+      <button class="sb-item" onclick="openForgeCLI(); toggleSidebar(false)">CLI</button>
       <button class="sb-item" onclick="window.ForgeStudio.openGallery(); toggleSidebar(false)">Gallery</button>
       <button class="sb-item" onclick="window.ForgeStudio.openMemory(); toggleSidebar(false)">Memory</button>
       <button class="sb-item muted" onclick="startCall('audio'); toggleSidebar(false)">Voice Call</button>
@@ -138,7 +138,7 @@
             <svg class="icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
             <span>Research</span>
           </button>
-          <button class="agent-tile" onclick="window.ForgeStudio.openCLI()">
+          <button class="agent-tile" onclick="openForgeCLI()">
             <svg class="icon" viewBox="0 0 24 24"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
             <span>CLI</span>
           </button>
@@ -327,9 +327,9 @@
   <button class="scroll-down-fab hidden" id="scrollDownFab" title="Scroll to bottom" onclick="document.getElementById('scrollArea').scrollTo({top:999999,behavior:'smooth'})">
     <svg class="icon" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
   </button>
-    <script src="./forge-app.js"></script>
-  <script src="./forge-studio.js"></script>
-  <script src="./astral-hub.js"></script>
+    <script src="./forge-app.js?v=3"></script>
+  <script src="./forge-studio.js?v=3"></script>
+  <script src="./astral-hub.js?v=3"></script>
   <script>
     (function(){
       var sz = parseFloat(localStorage.getItem('forge_font_px') || '14');
@@ -340,7 +340,22 @@
         try { localStorage.setItem('forge_font_px', String(sz)); } catch(e){}
       }
       apply(sz);
-      window.setForgeFontScale = function(d){ apply(sz + (d > 0 ? 1.5 : -1.5)); };
+            window.setForgeFontScale = function(d){ apply(sz + (d > 0 ? 1.5 : -1.5)); };
+      window.openForgeCLI = function(){
+        if (window.ForgeStudio && typeof window.ForgeStudio.openCLI === 'function') {
+          window.ForgeStudio.openCLI();
+          return;
+        }
+        var m = document.getElementById('fsCliModal');
+        if (m) {
+          m.classList.add('open');
+          m.style.display = 'flex';
+          m.style.zIndex = '99999';
+          document.body.classList.add('cli-open');
+          return;
+        }
+        if (typeof window.toast === 'function') window.toast('Failed, try again.');
+      };
     })();
   </script>
 </body>
