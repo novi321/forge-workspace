@@ -1,4 +1,4 @@
-/* Forge Studio — CLI, Gallery, Memory (Silent persistence; zero provider names in UI) */
+/* Forge Studio - CLI, Gallery, Memory (Silent persistence; zero provider names in UI) */
 (function () {
   "use strict";
 
@@ -226,24 +226,24 @@
   
   function detectBuildStage(fullText) {
     const matches = [...String(fullText || "").matchAll(/```([a-zA-Z0-9_+#.-]*)(?::([^\n]+))?/g)];
-    if (!matches.length) return "Thinking…";
+    if (!matches.length) return "Thinking...";
     const last = matches[matches.length - 1];
     const lang = (last[1] || "").toLowerCase();
     const fname = (last[2] || "").trim().toLowerCase();
-    if (lang === "html" || fname.endsWith(".html")) return "Building HTML…";
-    if (lang === "css" || fname.endsWith(".css")) return "Building CSS…";
-    if (["js", "javascript", "ts", "jsx", "tsx"].includes(lang) || fname.endsWith(".js") || fname.endsWith(".ts")) return "Building JS…";
-    if (["py", "python"].includes(lang) || fname.endsWith(".py")) return "Building Python…";
-    if (lang === "php" || fname.endsWith(".php")) return "Building PHP…";
-    if (lang === "sql" || fname.endsWith(".sql")) return "Building SQL…";
-    return "Building " + (fname || lang || "code") + "…";
+    if (lang === "html" || fname.endsWith(".html")) return "Building HTML...";
+    if (lang === "css" || fname.endsWith(".css")) return "Building CSS...";
+    if (["js", "javascript", "ts", "jsx", "tsx"].includes(lang) || fname.endsWith(".js") || fname.endsWith(".ts")) return "Building JS...";
+    if (["py", "python"].includes(lang) || fname.endsWith(".py")) return "Building Python...";
+    if (lang === "php" || fname.endsWith(".php")) return "Building PHP...";
+    if (lang === "sql" || fname.endsWith(".sql")) return "Building SQL...";
+    return "Building " + (fname || lang || "code") + "...";
   }
 
   async function askAIStream(prompt, system) {
     const liveEl = document.getElementById("fsLiveCode");
     const statusEl = document.getElementById("fsBuildStatus");
     if (liveEl) liveEl.textContent = "";
-    if (statusEl) statusEl.textContent = "Connecting…";
+    if (statusEl) statusEl.textContent = "Connecting...";
     const codeTab = document.querySelector('[data-ctab="code"]');
     let full = "";
     let lastStage = "";
@@ -305,7 +305,7 @@
       <!-- FORGE CLI MODAL -->
       <div class="fs-modal" id="fsCliModal">
         <div class="fs-head">
-          <div class="fs-title">Forge CLI <span class="fs-pill">HTML · CSS · JS · Py · PHP · SQL · Vue · Node</span></div>
+          <div class="fs-title">Forge CLI <span class="fs-pill">HTML | CSS | JS | Py | PHP | SQL | Vue | Node</span></div>
           <div style="display:flex;gap:6px">
             <button class="fs-btn" id="fsCliCp">Checkpoint</button>
             <label class="fs-btn" style="cursor:pointer">Import ZIP<input type="file" id="fsCliImport" accept=".zip" hidden /></label>
@@ -459,7 +459,7 @@
       }
     }
     if (!errs.length) cliLog(`0 issues across ${Object.keys(cliFiles).length} files.`, "ok");
-    else { errs.forEach((e) => cliLog("BUG · " + e, "err")); cliLog("Run `fix` to repair automatically.", "warn"); }
+    else { errs.forEach((e) => cliLog("BUG | " + e, "err")); cliLog("Run `fix` to repair automatically.", "warn"); }
     return errs;
   }
 
@@ -659,7 +659,7 @@
         const r = await origFetch(`${CFG.proxy}/api/fetch-url?url=${encodeURIComponent(arg)}`);
         const j = await r.json();
         if (!r.ok) return cliLog(j.error || "Fetch failed", "err");
-        cliLog(`HTTP ${j.status} · ${j.bytes}B\n${String(j.body).slice(0, 1200)}`, "ok");
+        cliLog(`HTTP ${j.status} | ${j.bytes}B\n${String(j.body).slice(0, 1200)}`, "ok");
         return;
       }
       if (cmd === "fix") {
@@ -697,14 +697,14 @@
         const j = await r.json().catch(() => ({}));
         if (!r.ok || !j.ok) return cliLog(j.error || `Agent failed (${r.status})`, "err");
         (j.events || []).forEach((ev) => {
-          if (ev.type === "tool_call") cliLog(`  → ${ev.data?.name || "tool"}`, "warn");
+          if (ev.type === "tool_call") cliLog(`  -> ${ev.data?.name || "tool"}`, "warn");
         });
         cliLog(j.answer || "Completed.", "ai");
         return;
       }
       if (cmd === "crew" || cmd === "team") {
         if (!arg) return cliLog("Usage: crew <build task>", "warn");
-        cliLog("Builder crew running (Architect → Coder → Reviewer)...", "warn");
+        cliLog("Builder crew running (Architect -> Coder -> Reviewer)...", "warn");
         const r = await origFetch(`${CFG.agentBase}/api/team`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
