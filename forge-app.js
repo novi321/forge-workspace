@@ -1,7 +1,7 @@
 const LONG_PASTE_LIMIT = 200;
     let attachments = [];
     let docxCount = 1;
-    let enhanceLevel = 'Standard';
+    let enhanceLevel = 'Fast';
     let activeAgent = null;
     let callType = 'audio';
     let callStream = null;
@@ -642,11 +642,17 @@ const LONG_PASTE_LIMIT = 200;
           bod.textContent = '';
           el.hidden = false;
           el.open = false;
-          el.classList.add('streaming');
-          lbl.textContent = initialLabel;
+          el.classList.add('streaming', 'pagoda-mode');
+          const stages = ['Thinking…', 'Refining…', 'Organizing…'];
+          lbl.innerHTML = `<span class="pagoda-loader"><span class="pagoda-ring"></span><svg class="pagoda-svg" viewBox="0 0 32 32" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4v3"/><path d="M7 11l9-4 9 4"/><path d="M10 11v4h12v-4"/><path d="M6 19l10-4 10 4"/><path d="M9 19v8h14v-8"/><path d="M14 27v-4h4v4"/></svg></span><span class="pagoda-txt">${stages[0]}</span>`;
+          let si = 0;
           timer = setInterval(() => {
-            const s = ((Date.now() - started) / 1000).toFixed(1);
-            if (streaming) lbl.textContent = `${initialLabel} ${s}s`;
+            if (!streaming) return;
+            const elapsedSec = (Date.now() - started) / 1000;
+            const nextIdx = Math.min(stages.length - 1, Math.floor(elapsedSec / 2.2));
+            if (nextIdx !== si) si = nextIdx;
+            const txtEl = lbl.querySelector('.pagoda-txt');
+            if (txtEl) txtEl.textContent = `${stages[si]} ${elapsedSec.toFixed(1)}s`;
           }, 200);
         },
         append(text) {
@@ -667,7 +673,11 @@ const LONG_PASTE_LIMIT = 200;
           const s = ((Date.now() - started) / 1000).toFixed(1) + 's';
           el.classList.remove('streaming');
           if (!userToggled) el.open = false;
-          lbl.textContent = doneLabel ? `${doneLabel} · ${s}` : `Thought · ${s}`;
+          if (doneLabel && doneLabel !== 'Thought') {
+            lbl.textContent = `${doneLabel} · ${s}`;
+          } else {
+            el.hidden = true;
+          }
           return s;
         }
       };
@@ -911,7 +921,7 @@ const LONG_PASTE_LIMIT = 200;
     }
 
     /* ─── SSE STREAM CLIENT (with AbortController stop support) ─── */
-    async function streamForgeAI({ prompt, history = [], images = [], mode = 'Standard', thinking = true, enableSearch = false, signal }, handlers = {}) {
+    async function streamForgeAI({ prompt, history = [], images = [], mode = 'Fast', thinking = true, enableSearch = false, signal }, handlers = {}) {
       // 1. Primary: zero-buffer NDJSON /api/chat
       try {
         const res = await fetch(`${FORGE_API_BASE}/api/chat`, {
