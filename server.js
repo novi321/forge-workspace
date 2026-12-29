@@ -39,16 +39,16 @@ function getOrderedGeminiKeys() {
 }
 
 function modeToTokens(mode) {
-  const m = String(mode || "standard").toLowerCase();
-  if (m === "fast") return 1200;
+  const m = String(mode || "fast").toLowerCase();
+  if (m === "fast") return 4096;
   if (m === "enhanced") return 8192;
-  return 4096;
+  return 8192;
 }
 
 function modeToKey(mode) {
-  const m = String(mode || "standard").toLowerCase();
-  if (m === "fast" || m === "enhanced") return m;
-  return "standard";
+  const m = String(mode || "fast").toLowerCase();
+  if (m === "standard" || m === "enhanced") return m;
+  return "fast";
 }
 
 function fetchT(url, opts, ms) {
@@ -370,7 +370,7 @@ app.post("/api/ai", async function (req, res) {
     const mode = modeToKey(b.mode);
     const maxTokens = modeToTokens(mode);
     const wantSearch = mode === "enhanced" || (mode === "standard" && b.enableSearch !== false) || (mode !== "fast" && b.enableSearch === true);
-    const sources = wantSearch ? await ddgSearch(userText.slice(0, 120), mode === "enhanced" ? 8 : 5) : [];
+    const sources = wantSearch ? await Promise.race([ddgSearch(userText.slice(0, 120), mode === "enhanced" ? 8 : 5), new Promise(function (resolve) { setTimeout(function () { resolve([]); }, mode === "enhanced" ? 2800 : 1800); })]) : [];
     const hist = historyToText(b.history || []);
     const modeExtra = mode === "enhanced" ? " Provide thorough deep research with inline clickable Markdown citations [Source Name](URL) and end with a concise References list using the provided web sources." : (mode === "fast" ? " Be direct, accurate, and concise." : "");
   const sysPrompt = (b.system || BASE_SYSTEM) + modeExtra;
@@ -389,6 +389,90 @@ app.post("/api/ai", async function (req, res) {
 });
 
 // ---------- /api/chat (TRUE ZERO-BUFFER NDJSON STREAMING) ----------
+
+// ---------- /api/ai/stream (SSE for CLI Live Code Stream) ----------
+app.post("/api/ai/stream", async function (req, res) {
+  const b = req.body || {};
+  const userText = String(b.prompt || b.message || "").trim();
+  if (!userText) return res.status(400).json({ ok: false, error: "Empty prompt" });
+  res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
+  res.setHeader("Cache-Control", "no-cache, no-transform");
+  res.setHeader("X-Accel-Buffering", "no");
+  if (typeof res.flushHeaders === "function") res.flushHeaders();
+
+  let closed = false;
+  req.on("close", function () { closed = true; });
+  function sse(obj) {
+    if (!closed && !res.writableEnded) {
+      try { res.write("data: " + JSON.stringify(obj) + "\n\n"); } catch (_e) {}
+    }
+  }
+
+  const sysPrompt = b.system || BASE_SYSTEM;
+  const maxTokens = 8192;
+  const keys = getOrderedGeminiKeys();
+  let streamed = false;
+
+  for (let k = 0; k < keys.length && !closed && !streamed; k += 2) {
+    const batch = keys.slice(k, k + 2);
+    let winner = null;
+    try {
+      winner = await Promise.any(batch.map(async function (key) {
+        const up = await fetchT(GEMINI_STREAM, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: sysPrompt }] },
+            contents: [{ role: "user", parts: buildUserParts(userText, b.images || []) }],
+            generationConfig: { maxOutputTokens: maxTokens },
+          }),
+        }, 7000);
+        if (!up || !up.ok || !up.body) throw new Error("fail");
+        return up;
+      }));
+    } catch (_e) { continue; }
+    try {
+      const reader = winner.body.getReader();
+      const decoder = new TextDecoder();
+      let buf = "";
+      while (!closed) {
+        const step = await reader.read();
+        if (step.done) break;
+        buf += decoder.decode(step.value, { stream: true });
+        const lines = buf.split("\n");
+        buf = lines.pop() || "";
+        for (let i = 0; i < lines.length; i++) {
+          const line = lines[i].trim();
+          if (!line || line.indexOf("data:") !== 0) continue;
+          const payload = line.slice(5).trim();
+          if (!payload || payload === "[DONE]") continue;
+          try {
+            const json = JSON.parse(payload);
+            const parts = (json.candidates && json.candidates[0] && json.candidates[0].content && json.candidates[0].content.parts) || [];
+            for (let p = 0; p < parts.length; p++) {
+              const t = parts[p] && parts[p].text;
+              if (t && !parts[p].thought) {
+                streamed = true;
+                sse({ text: t });
+              }
+            }
+          } catch (_e) {}
+        }
+      }
+    } catch (_e) {}
+  }
+
+  if (!streamed && !closed) {
+    try {
+      const out = await askAnyProvider(userText, sysPrompt, b.images || [], maxTokens);
+      sse({ text: out.text });
+    } catch (_e) {}
+  }
+  if (!closed && !res.writableEnded) {
+    try { res.write("data: [DONE]\n\n"); res.end(); } catch (_e) {}
+  }
+});
+
 app.post("/api/chat", async function (req, res) {
   const b = req.body || {};
   const userText = String(b.message || b.prompt || "").trim();
@@ -417,7 +501,7 @@ app.post("/api/chat", async function (req, res) {
   const wantSearch = b.enableSearch === true || mode === "standard" || mode === "enhanced";
   let sources = [];
   if (wantSearch && !b.images?.length) {
-    const ddgCap = mode === "enhanced" ? 4000 : 2000;
+    const ddgCap = mode === "enhanced" ? 2600 : 1600;
     sources = await Promise.race([ddgSearch(userText.slice(0, 120), mode === "enhanced" ? 8 : 5), new Promise(function (resolve) { setTimeout(function () { resolve([]); }, ddgCap); })]);
     if (sources.length) {
       send({ type: "search", queries: [userText.slice(0, 80)], sources: sources });
@@ -425,49 +509,59 @@ app.post("/api/chat", async function (req, res) {
   }
 
   const hist = historyToText(b.history || []);
-  const sysPrompt = b.system || BASE_SYSTEM;
+  const modeExtraChat = mode === "enhanced" ? " Provide thorough, complete deep research with inline clickable Markdown citations [Source Name](URL) and a concise References list when web sources are provided." : (mode === "fast" ? " Respond directly, accurately, and completely." : " Deliver a complete, thorough, well-structured answer.");
+  const sysPrompt = (b.system || BASE_SYSTEM) + modeExtraChat;
   const fullPrompt = (hist ? hist + "\n" : "") + "User: " + userText + sourcesToContext(sources);
 
   const keys = getOrderedGeminiKeys();
   let streamed = false;
   let usage = null;
+  let accumulated = "";
+  let finishReason = "";
+  const keyTimeoutMs = mode === "fast" ? 4500 : (mode === "standard" ? 7000 : 9500);
 
-  for (let k = 0; k < keys.length && !closed && !streamed; k++) {
+  async function openStreamWithKey(key) {
+    const keyCtrl = new AbortController();
+    const keyTimer = setTimeout(function () { keyCtrl.abort(); }, keyTimeoutMs);
+    const onClientAbort = function () { keyCtrl.abort(); };
+    ctrl.signal.addEventListener("abort", onClientAbort, { once: true });
     try {
-      const keyCtrl = new AbortController();
-      const keyTimer = setTimeout(function () { keyCtrl.abort(); }, mode === "fast" ? 3500 : 5000);
-      const onClientAbort = function () { keyCtrl.abort(); };
-      ctrl.signal.addEventListener("abort", onClientAbort, { once: true });
-      let upstream;
-      try {
-        upstream = await fetch(GEMINI_STREAM, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "x-goog-api-key": keys[k] },
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: sysPrompt }] },
-            contents: [{ role: "user", parts: buildUserParts(fullPrompt, b.images || []) }],
-            generationConfig: { maxOutputTokens: maxTokens },
-          }),
-          signal: keyCtrl.signal,
-        });
-      } finally {
-        clearTimeout(keyTimer);
-        ctrl.signal.removeEventListener("abort", onClientAbort);
-      }
+      const upstream = await fetch(GEMINI_STREAM, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: sysPrompt }] },
+          contents: [{ role: "user", parts: buildUserParts(fullPrompt, b.images || []) }],
+          generationConfig: { maxOutputTokens: maxTokens },
+        }),
+        signal: keyCtrl.signal,
+      });
+      if (!upstream || !upstream.ok || !upstream.body) throw new Error("upstream_fail");
+      return { upstream: upstream, key: key };
+    } finally {
+      clearTimeout(keyTimer);
+      ctrl.signal.removeEventListener("abort", onClientAbort);
+    }
+  }
 
-      if (!upstream || !upstream.ok || !upstream.body) continue;
-
-      const reader = upstream.body.getReader();
+  for (let k = 0; k < keys.length && !closed && !streamed; k += 2) {
+    const batch = keys.slice(k, k + 2);
+    let winner = null;
+    try {
+      winner = await Promise.any(batch.map(function (key) { return openStreamWithKey(key); }));
+    } catch (_e) {
+      continue;
+    }
+    try {
+      const reader = winner.upstream.body.getReader();
       const decoder = new TextDecoder();
       let buffer = "";
-
       while (!closed) {
         const step = await reader.read();
         if (step.done) break;
         buffer += decoder.decode(step.value, { stream: true });
         const lines = buffer.split("\n");
         buffer = lines.pop() || "";
-
         for (let i = 0; i < lines.length; i++) {
           const line = lines[i].trim();
           if (!line || line.indexOf("data:") !== 0) continue;
@@ -477,6 +571,7 @@ app.post("/api/chat", async function (req, res) {
           try { json = JSON.parse(payload); } catch (_e) { continue; }
           if (json.usageMetadata) usage = json.usageMetadata;
           const cand = json.candidates && json.candidates[0];
+          if (cand && cand.finishReason) finishReason = cand.finishReason;
           const parts = (cand && cand.content && cand.content.parts) || [];
           for (let p = 0; p < parts.length; p++) {
             const chunk = parts[p] && parts[p].text;
@@ -485,10 +580,27 @@ app.post("/api/chat", async function (req, res) {
               send({ type: "thinking", text: chunk });
             } else {
               streamed = true;
+              accumulated += chunk;
               send({ type: "answer", text: chunk });
             }
           }
         }
+      }
+    } catch (_e) {}
+  }
+
+  // Silent auto-continuation if output hit token ceiling (never shown in UI)
+  if (streamed && !closed && finishReason === "MAX_TOKENS" && accumulated.length > 0 && keys.length > 0) {
+    try {
+      const contRes = await askGeminiOnce(
+        keys[0],
+        "Continue directly from the exact point where your previous answer stopped. Do not repeat anything already written. Finish completely:\n\n" + accumulated.slice(-1600),
+        sysPrompt,
+        [],
+        4096
+      );
+      if (contRes && contRes.text && !closed) {
+        send({ type: "answer", text: contRes.text });
       }
     } catch (_e) {}
   }
