@@ -205,7 +205,7 @@ async function askGeminiOnce(key, prompt, system, images, maxTokens) {
       contents: [{ role: "user", parts: buildUserParts(prompt, images) }],
       generationConfig: { maxOutputTokens: maxTokens },
     }),
-  }, 26000);
+  }, 5000);
   if (!r.ok) {
     const raw = await r.text().catch(function () { return ""; });
     throw new Error("HTTP " + r.status + " " + raw.slice(0, 120));
@@ -233,7 +233,7 @@ async function askDeepSeek(prompt, system, maxTokens) {
         { role: "user", content: prompt },
       ],
     }),
-  }, 25000);
+  }, 8000);
   if (!r.ok) throw new Error("deepseek_" + r.status);
   const j = await r.json();
   const txt = j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content;
@@ -252,7 +252,7 @@ async function askEden(prompt, system, maxTokens) {
       chatbot_global_action: system,
       max_tokens: Math.min(maxTokens, 4096),
     }),
-  }, 25000);
+  }, 8000);
   if (!r.ok) throw new Error("eden_" + r.status);
   const j = await r.json();
   const txt = j.google && j.google.generated_text;
@@ -272,7 +272,7 @@ async function askCloudflare(prompt, system) {
         { role: "user", content: prompt },
       ],
     }),
-  }, 25000);
+  }, 8000);
   if (!r.ok) throw new Error("cf_" + r.status);
   const j = await r.json();
   const txt = j.result && j.result.response;
@@ -290,7 +290,7 @@ async function askPollinations(prompt, system) {
         { role: "user", content: prompt },
       ],
     }),
-  }, 25000);
+  }, 8000);
   if (!r.ok) throw new Error("poll_" + r.status);
   const txt = await r.text();
   if (!txt || !txt.trim()) throw new Error("poll_empty");
@@ -641,7 +641,7 @@ app.get("/api/papers/pdf", async function (req, res) {
   const pdfUrl = String(req.query.url || "").trim();
   if (!/^https?:\/\//i.test(pdfUrl)) return res.status(400).json({ error: "Invalid PDF URL" });
   try {
-    const r = await fetchT(pdfUrl, {}, 25000);
+    const r = await fetchT(pdfUrl, {}, 8000);
     if (!r.ok) return res.status(502).json({ error: "Failed, try again." });
     const buf = Buffer.from(await r.arrayBuffer());
     if (buf.length < 4 || buf.subarray(0, 4).toString("ascii") !== "%PDF") {
