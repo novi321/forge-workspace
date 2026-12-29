@@ -321,7 +321,7 @@
           <button class="fs-btn" data-ctab="editor">Editor</button>
         </div>
         <div class="fs-cli-shell">
-                    <div class="fs-cli-pane hidden-m" id="fsPaneCode" style="display:flex;flex-direction:column;min-width:0;overflow:hidden">
+                    <div class="fs-cli-pane hidden-m fs-cli-code-pane" id="fsPaneCode">
             <div class="fs-cli-pane-head" style="display:flex;align-items:center;justify-content:space-between;gap:8px">
               <span>Live Code Stream</span>
               <span id="fsBuildStatus" style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:rgba(59,130,246,.18);color:#93c5fd">Idle</span>
@@ -976,11 +976,15 @@
     openCLI() {
       mountModals();
       const m = document.getElementById("fsCliModal");
-      if (m) { m.classList.add("open"); m.style.display = "flex"; m.style.zIndex = "99999"; }
+      if (!m) return;
+      m.classList.add("open");
+      m.style.display = "flex";
+      m.style.zIndex = "99999";
       document.body.classList.add("cli-open");
-      renderCliFiles();
-      runPreview();
-      if (!document.getElementById("fsCliOut").children.length) {
+      try { renderCliFiles(); } catch {}
+      try { runPreview(); } catch {}
+      const out = document.getElementById("fsCliOut");
+      if (out && !out.children.length) {
         cliLog("Forge CLI ready. Type `help` for commands or `ai <task>` to build.", "ok");
       }
     },
