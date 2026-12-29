@@ -369,10 +369,11 @@ app.post("/api/ai", async function (req, res) {
     if (!userText) return res.status(400).json({ ok: false, error: "Empty prompt" });
     const mode = modeToKey(b.mode);
     const maxTokens = modeToTokens(mode);
-    const wantSearch = b.enableSearch === true || mode === "standard" || mode === "enhanced";
+    const wantSearch = mode === "enhanced" || (mode === "standard" && b.enableSearch !== false) || (mode !== "fast" && b.enableSearch === true);
     const sources = wantSearch ? await ddgSearch(userText.slice(0, 120), mode === "enhanced" ? 8 : 5) : [];
     const hist = historyToText(b.history || []);
-    const sysPrompt = b.system || BASE_SYSTEM;
+    const modeExtra = mode === "enhanced" ? " Provide thorough deep research with inline clickable Markdown citations [Source Name](URL) and end with a concise References list using the provided web sources." : (mode === "fast" ? " Be direct, accurate, and concise." : "");
+  const sysPrompt = (b.system || BASE_SYSTEM) + modeExtra;
     const fullPrompt = (hist ? hist + "\n" : "") + "User: " + userText + sourcesToContext(sources);
     const out = await askAnyProvider(fullPrompt, sysPrompt, b.images || [], maxTokens);
     res.json({
@@ -416,7 +417,8 @@ app.post("/api/chat", async function (req, res) {
   const wantSearch = b.enableSearch === true || mode === "standard" || mode === "enhanced";
   let sources = [];
   if (wantSearch && !b.images?.length) {
-    sources = await Promise.race([ddgSearch(userText.slice(0, 120), mode === "enhanced" ? 8 : 5), new Promise(function (resolve) { setTimeout(function () { resolve([]); }, 2500); })]);
+    const ddgCap = mode === "enhanced" ? 4000 : 2000;
+    sources = await Promise.race([ddgSearch(userText.slice(0, 120), mode === "enhanced" ? 8 : 5), new Promise(function (resolve) { setTimeout(function () { resolve([]); }, ddgCap); })]);
     if (sources.length) {
       send({ type: "search", queries: [userText.slice(0, 80)], sources: sources });
     }
@@ -433,7 +435,7 @@ app.post("/api/chat", async function (req, res) {
   for (let k = 0; k < keys.length && !closed && !streamed; k++) {
     try {
       const keyCtrl = new AbortController();
-      const keyTimer = setTimeout(function () { keyCtrl.abort(); }, 5000);
+      const keyTimer = setTimeout(function () { keyCtrl.abort(); }, mode === "fast" ? 3500 : 5000);
       const onClientAbort = function () { keyCtrl.abort(); };
       ctrl.signal.addEventListener("abort", onClientAbort, { once: true });
       let upstream;
