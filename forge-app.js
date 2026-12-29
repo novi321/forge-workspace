@@ -973,7 +973,7 @@ const LONG_PASTE_LIMIT = 200;
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           signal,
-          body: JSON.stringify({ prompt, history, images, mode, enableSearch, timeoutMs: 28000 })
+          body: JSON.stringify({ prompt, history, images, mode, enableSearch, timeoutMs: 12000 })
         });
         const data = await res.json();
         if (!res.ok || !data.text) throw new Error(data.error || err?.message || 'Request failed');
@@ -989,7 +989,7 @@ const LONG_PASTE_LIMIT = 200;
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         signal,
-        body: JSON.stringify({ prompt: promptWithFiles, preferStock: true })
+        body: JSON.stringify({ prompt: userText, preferStock: true })
       });
       if (!res.ok) throw new Error('HTTP ' + res.status);
       return await res.json();
