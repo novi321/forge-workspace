@@ -6,11 +6,54 @@ const app = express();
 app.use(cors());
 app.use(express.json({ limit: "12mb" }));
 
-const MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
-const GEMINI_STREAM =
-  "https://generativelanguage.googleapis.com/v1beta/models/" + MODEL + ":streamGenerateContent?alt=sse";
-const GEMINI_GEN =
-  "https://generativelanguage.googleapis.com/v1beta/models/" + MODEL + ":generateContent";
+const MODEL = (process.env.GEMINI_MODEL || "gemini-3.5-flash-lite").trim();
+const GEMINI_MODELS = (function () {
+  const envRaw = String(process.env.GEMINI_MODELS || "").split(",");
+  const list = [];
+  for (let i = 0; i < envRaw.length; i++) {
+    const m = envRaw[i].trim();
+    if (m && list.indexOf(m) === -1) list.push(m);
+  }
+  const defaults = [MODEL, "gemini-2.5-flash", "gemini-2.0-flash"];
+  for (let j = 0; j < defaults.length; j++) {
+    const d = defaults[j];
+    if (d && list.indexOf(d) === -1) list.push(d);
+  }
+  return list;
+})();
+function geminiStreamUrl(model) {
+  return "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":streamGenerateContent?alt=sse";
+}
+function geminiGenUrl(model) {
+  return "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent";
+}
+const GEMINI_STREAM = geminiStreamUrl(MODEL);
+const GEMINI_GEN = geminiGenUrl(MODEL);
+const COOLDOWN_MS = 45000;
+const RACE_WIDTH = 3;
+const KEY_MODEL_COOLDOWN = new Map();
+function pairKey(key, model) { return key.slice(-8) + "::" + model; }
+function isPairReady(key, model) { return Date.now() >= (KEY_MODEL_COOLDOWN.get(pairKey(key, model)) || 0); }
+function markPairCooldown(key, model) { KEY_MODEL_COOLDOWN.set(pairKey(key, model), Date.now() + COOLDOWN_MS); }
+function clearPairCooldown(key, model) { KEY_MODEL_COOLDOWN.delete(pairKey(key, model)); }
+function getOrderedReadyPairs() {
+  const keys = getOrderedGeminiKeys();
+  const ready = [];
+  const cooling = [];
+  const seen = new Set();
+  for (let k = 0; k < keys.length; k++) {
+    for (let m = 0; m < GEMINI_MODELS.length; m++) {
+      const key = keys[(k + m) % keys.length];
+      const model = GEMINI_MODELS[m];
+      const id = pairKey(key, model);
+      if (seen.has(id)) continue;
+      seen.add(id);
+      if (isPairReady(key, model)) ready.push({ key: key, model: model });
+      else cooling.push({ key: key, model: model });
+    }
+  }
+  return ready.length ? ready : cooling;
+}
 
 const PIXABAY_KEY = (process.env.IMG_KEY_PIXABAY || process.env.PIXABAY_API_KEY || "").trim();
 const DEEPSEEK_KEY = (process.env.DEEPSEEK_API_KEY || process.env.DEEP_API_KEY || "").trim();
@@ -410,24 +453,28 @@ app.post("/api/ai/stream", async function (req, res) {
 
   const sysPrompt = b.system || BASE_SYSTEM;
   const maxTokens = 8192;
-  const keys = getOrderedGeminiKeys();
+  const pairs = getOrderedReadyPairs();
   let streamed = false;
 
-  for (let k = 0; k < keys.length && !closed && !streamed; k += 2) {
-    const batch = keys.slice(k, k + 2);
+  for (let k = 0; k < pairs.length && !closed && !streamed; k += RACE_WIDTH) {
+    const batch = pairs.slice(k, k + RACE_WIDTH);
     let winner = null;
     try {
-      winner = await Promise.any(batch.map(async function (key) {
-        const up = await fetchT(GEMINI_STREAM, {
+      winner = await Promise.any(batch.map(async function (pair) {
+        const up = await fetchT(geminiStreamUrl(pair.model), {
           method: "POST",
-          headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+          headers: { "Content-Type": "application/json", "x-goog-api-key": pair.key },
           body: JSON.stringify({
             systemInstruction: { parts: [{ text: sysPrompt }] },
             contents: [{ role: "user", parts: buildUserParts(userText, b.images || []) }],
             generationConfig: { maxOutputTokens: maxTokens },
           }),
         }, 7000);
-        if (!up || !up.ok || !up.body) throw new Error("fail");
+        if (!up || !up.ok || !up.body) {
+          markPairCooldown(pair.key, pair.model);
+          throw new Error("fail_" + (up ? up.status : "net"));
+        }
+        clearPairCooldown(pair.key, pair.model);
         return up;
       }));
     } catch (_e) { continue; }
@@ -514,21 +561,22 @@ app.post("/api/chat", async function (req, res) {
   const fullPrompt = (hist ? hist + "\n" : "") + "User: " + userText + sourcesToContext(sources);
 
   const keys = getOrderedGeminiKeys();
+  const pairs = getOrderedReadyPairs();
   let streamed = false;
   let usage = null;
   let accumulated = "";
   let finishReason = "";
   const keyTimeoutMs = mode === "fast" ? 4500 : (mode === "standard" ? 7000 : 9500);
 
-  async function openStreamWithKey(key) {
+  async function openStreamWithPair(pair) {
     const keyCtrl = new AbortController();
     const keyTimer = setTimeout(function () { keyCtrl.abort(); }, keyTimeoutMs);
     const onClientAbort = function () { keyCtrl.abort(); };
     ctrl.signal.addEventListener("abort", onClientAbort, { once: true });
     try {
-      const upstream = await fetch(GEMINI_STREAM, {
+      const upstream = await fetch(geminiStreamUrl(pair.model), {
         method: "POST",
-        headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+        headers: { "Content-Type": "application/json", "x-goog-api-key": pair.key },
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: sysPrompt }] },
           contents: [{ role: "user", parts: buildUserParts(fullPrompt, b.images || []) }],
@@ -536,19 +584,26 @@ app.post("/api/chat", async function (req, res) {
         }),
         signal: keyCtrl.signal,
       });
-      if (!upstream || !upstream.ok || !upstream.body) throw new Error("upstream_fail");
-      return { upstream: upstream, key: key };
+      if (!upstream || !upstream.ok || !upstream.body) {
+        markPairCooldown(pair.key, pair.model);
+        throw new Error("upstream_fail");
+      }
+      clearPairCooldown(pair.key, pair.model);
+      return { upstream: upstream, key: pair.key, model: pair.model };
+    } catch (err) {
+      markPairCooldown(pair.key, pair.model);
+      throw err;
     } finally {
       clearTimeout(keyTimer);
       ctrl.signal.removeEventListener("abort", onClientAbort);
     }
   }
 
-  for (let k = 0; k < keys.length && !closed && !streamed; k += 2) {
-    const batch = keys.slice(k, k + 2);
+  for (let k = 0; k < pairs.length && !closed && !streamed; k += RACE_WIDTH) {
+    const batch = pairs.slice(k, k + RACE_WIDTH);
     let winner = null;
     try {
-      winner = await Promise.any(batch.map(function (key) { return openStreamWithKey(key); }));
+      winner = await Promise.any(batch.map(function (pair) { return openStreamWithPair(pair); }));
     } catch (_e) {
       continue;
     }
