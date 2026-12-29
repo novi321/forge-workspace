@@ -667,6 +667,56 @@ input[type="radio"] { display: none !important; }
 :root{--forge-cli-font:14px;--forge-agent-font:14.5px}
 .fs-cli-out,.fs-cli-out *,.fs-cli-in{font-size:var(--forge-cli-font)!important;line-height:1.5}
 .agent-tile span{font-size:var(--forge-agent-font)!important}
+
+/* cli-static-14-and-zoom */
+.fs-cli-input-row {
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  padding: 8px 10px !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
+  overflow: hidden !important;
+}
+.fs-cli-prompt { font-size: 14px !important; flex-shrink: 0 !important; }
+.fs-cli-in {
+  font-size: 14px !important;
+  line-height: 1.4 !important;
+  min-width: 0 !important;
+  flex: 1 1 0% !important;
+  width: 0 !important;
+  padding: 8px 10px !important;
+}
+.fs-cli-input-row button {
+  font-size: 14px !important;
+  padding: 8px 12px !important;
+  flex-shrink: 0 !important;
+  white-space: nowrap !important;
+}
+.fs-cli-quick button { font-size: 13px !important; padding: 5px 9px !important; }
+.fs-cli-out {
+  touch-action: pan-x pan-y pinch-zoom !important;
+  overflow: auto !important;
+  font-size: var(--forge-cli-zoom, 13.5px) !important;
+  line-height: 1.55 !important;
+}
+.fs-cli-out * { font-size: inherit !important; }
+.fs-cli-zoom-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+.fs-cli-zoom-bar button {
+  background: rgba(255,255,255,0.08);
+  color: #e4e4e7;
+  border: 1px solid rgba(255,255,255,0.16);
+  border-radius: 6px;
+  padding: 2px 8px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
 </style>
   <script>
     window.MathJax = {
@@ -1460,6 +1510,62 @@ input[type="radio"] { display: none !important; }
 }
 .ah-onboard-box h2 { font-size: 20px; margin-bottom: 4px; color: #2b1a08; }
 .ah-onboard-box p { font-size: 12.5px; color: #5c4b3a; margin-bottom: 12px; }
+
+
+/* Circular Generating / Fetching Sources Countdown Overlay */
+.ah-gen-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 230;
+  background: rgba(20, 12, 6, 0.92);
+  backdrop-filter: blur(8px);
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  text-align: center;
+  color: #fff;
+}
+.ah-gen-overlay.open { display: flex; }
+.ah-ring-wrap { position: relative; width: 124px; height: 124px; margin-bottom: 18px; }
+.ah-ring-wrap svg { transform: rotate(-90deg); width: 124px; height: 124px; }
+.ah-ring-bg { fill: none; stroke: rgba(255,255,255,0.14); stroke-width: 8; }
+.ah-ring-fg { fill: none; stroke: #ffcc00; stroke-width: 8; stroke-linecap: round; stroke-dasharray: 326.7; stroke-dashoffset: 326.7; transition: stroke-dashoffset 0.25s linear; }
+.ah-ring-num {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 26px;
+  font-weight: 800;
+  color: #ffcc00;
+}
+.ah-gen-title { font-size: 18px; font-weight: 800; margin-bottom: 6px; color: #fff; }
+.ah-gen-step { font-size: 13px; color: #ffd491; min-height: 20px; font-weight: 600; margin-bottom: 14px; }
+.ah-gen-sources { display: flex; flex-direction: column; gap: 6px; width: 100%; max-width: 300px; text-align: left; }
+.ah-gen-src { font-size: 11.5px; padding: 6px 10px; border-radius: 10px; background: rgba(255,255,255,0.08); color: #e8dccb; display: flex; justify-content: space-between; gap: 8px; }
+.ah-gen-src.done { background: rgba(20, 122, 56, 0.35); color: #b7f7cc; }
+
+/* Elevated Exam Typography & LaTeX presentation */
+#examHubOverlay .ah-exam-paper {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 15px;
+  line-height: 1.65;
+  padding: 26px 20px;
+}
+#examHubOverlay .ah-paper-q h4 {
+  font-size: 14.5px;
+  letter-spacing: 0.3px;
+  color: #1a1106;
+  border-bottom: 1px solid #d9cbb6;
+  padding-bottom: 4px;
+}
+#examHubOverlay .ah-paper-sub { font-size: 14.5px; line-height: 1.6; margin: 10px 0 10px 6px; }
+#examHubOverlay .ah-exam-paper mjx-container { overflow-x: auto; max-width: 100%; }
+#examHubOverlay .ah-pack-lesson { font-size: 14px; line-height: 1.65; }
+#examHubOverlay .ah-pack-lesson mjx-container { overflow-x: auto; max-width: 100%; }
 
 </style>
 </head>
@@ -3387,7 +3493,7 @@ Engineering & LaTeX standards:
             <div class="fs-cli-files" id="fsCliFiles"></div>
           </div>
           <div class="fs-cli-pane" id="fsPaneTerm">
-            <div class="fs-cli-pane-head"><span>Terminal</span><span id="fsCliActive">index.html</span></div>
+            <div class="fs-cli-pane-head"><span>Terminal</span><span id="fsCliActive">index.html</span><span class="fs-cli-zoom-bar"><button type="button" onclick="window.zoomForgeCli(-1.5)">-</button><span id="fsZoomLbl" style="font-size:11px;color:#a1a1aa">100%</span><button type="button" onclick="window.zoomForgeCli(1.5)">+</button></span></div>
             <div class="fs-cli-out" id="fsCliOut"></div>
             <div class="fs-cli-quick">
               <button data-cmd="help">help</button>
@@ -4203,6 +4309,58 @@ Engineering & LaTeX standards:
     clearTimeout(t._tm);
     t._tm = setTimeout(() => t.classList.remove("show"), 2600);
   }
+  
+  async function runGenCountdown(title, steps, workFn) {
+    const el = ov.querySelector("#ahGenOverlay");
+    const fg = ov.querySelector("#ahRingFg");
+    const num = ov.querySelector("#ahRingNum");
+    const st = ov.querySelector("#ahGenStep");
+    const box = ov.querySelector("#ahGenSources");
+    const CIRC = 326.7;
+    ov.querySelector("#ahGenTitle").textContent = title;
+    box.innerHTML = steps.map((s, i) => `<div class="ah-gen-src" id="ahGs${i}"><span>${esc(s)}</span><span>…</span></div>`).join("");
+    fg.style.strokeDashoffset = String(CIRC);
+    num.textContent = "0%";
+    st.textContent = steps[0] || "Preparing…";
+    el.classList.add("open");
+
+    let pct = 0;
+    let doneWork = false;
+    let result = null;
+    const stepIdxDone = new Set();
+    const timer = setInterval(() => {
+      pct = doneWork ? Math.min(100, pct + 18) : Math.min(88, pct + 5);
+      fg.style.strokeDashoffset = String(CIRC * (1 - pct / 100));
+      num.textContent = Math.round(pct) + "%";
+      const si = Math.min(steps.length - 1, Math.floor((pct / 100) * steps.length));
+      st.textContent = steps[si] || "Finalizing…";
+      for (let i = 0; i < si; i++) {
+        if (!stepIdxDone.has(i)) {
+          stepIdxDone.add(i);
+          const row = ov.querySelector("#ahGs" + i);
+          if (row) { row.classList.add("done"); row.lastElementChild.textContent = "✓"; }
+        }
+      }
+    }, 160);
+
+    try {
+      result = await workFn();
+    } finally {
+      doneWork = true;
+      await new Promise((res) => setTimeout(res, 720));
+      clearInterval(timer);
+      fg.style.strokeDashoffset = "0";
+      num.textContent = "100%";
+      steps.forEach((_, i) => {
+        const row = ov.querySelector("#ahGs" + i);
+        if (row) { row.classList.add("done"); row.lastElementChild.textContent = "✓"; }
+      });
+      await new Promise((res) => setTimeout(res, 220));
+      el.classList.remove("open");
+    }
+    return result;
+  }
+
   function beep(freq) {
     if (!store.sound) return;
     try {
@@ -4613,6 +4771,18 @@ Engineering & LaTeX standards:
           <button class="ah-btn ah-btn-orange ah-btn-big" id="ahObSaveBtn" type="button">Enter Astral Exam Hub</button>
         </div>
       </div>
+            <div class="ah-gen-overlay" id="ahGenOverlay">
+        <div class="ah-ring-wrap">
+          <svg viewBox="0 0 120 120">
+            <circle class="ah-ring-bg" cx="60" cy="60" r="52"></circle>
+            <circle class="ah-ring-fg" id="ahRingFg" cx="60" cy="60" r="52"></circle>
+          </svg>
+          <div class="ah-ring-num" id="ahRingNum">100%</div>
+        </div>
+        <div class="ah-gen-title" id="ahGenTitle">Generating…</div>
+        <div class="ah-gen-step" id="ahGenStep">Fetching sources…</div>
+        <div class="ah-gen-sources" id="ahGenSources"></div>
+      </div>
       <div class="ah-shield" id="ahShield">
         <h2>Exam Protected</h2>
         <p id="ahShieldMsg">Screen capture or app switching detected. Your paper is hidden until you resume.</p>
@@ -4887,7 +5057,28 @@ Engineering & LaTeX standards:
       </div>
     `).join("");
     el.querySelectorAll("[data-packq]").forEach((b) => {
-      b.onclick = () => { go("ai"); ov.querySelector("#ahAiInput").value = "Teach me this topic step-by-step: " + b.dataset.packq; askAI(); };
+      b.onclick = async () => {
+        const topic = b.dataset.packq;
+        let lesson = "";
+        await runGenCountdown("Loading Study Notes…", [
+          "Opening topic outline",
+          "Checking uploaded Astral books",
+          "Preparing definitions & LaTeX formulas",
+          "Structuring worked example"
+        ], async () => {
+          const bookCtx = store.books.length ? "\nUploaded books: " + store.books.map((bk) => bk.name).join(", ") : "";
+          try {
+            lesson = await callForgeAI(
+              `Write clean, concise university study notes for "${topic}". Include Key Definitions, Essential Formulas in LaTeX ($...$), one Worked Example, and 2 likely exam questions.${bookCtx}`,
+              "You are an expert university lecturer. Output clear structured notes with clean LaTeX math."
+            );
+          } catch {
+            lesson = "Failed, try again.";
+          }
+        });
+        openModal(topic, `<div class="ah-pack-lesson">${fmtRich(lesson)}</div>`);
+        typeset(ov.querySelector("#ahMBody"));
+      };
     });
   }
 
@@ -4932,15 +5123,22 @@ Engineering & LaTeX standards:
   }
   async function buildStudyPack(topic) {
     const year = ov.querySelector("#ahPackYear").value.trim() || "Year 1 Sem 1";
-    toast(`Building pack for "${topic}"…`);
-    let outline = ["Core Concepts", "Key Theorems & Formulas", "Worked Examples", "Exam Questions"];
-    try {
-      const rep = await callForgeAI(`Give 5 concise syllabus subtopics for "${topic}" (${selCat}, ${year}). Return JSON string array only.`);
-      const parsed = JSON.parse(rep.replace(/```json|```/g, "").trim());
-      if (Array.isArray(parsed) && parsed.length) outline = parsed.slice(0, 6).map(String);
-    } catch {}
+    let outline = ["Core Concepts", "Key Theorems & Formulas", "Worked Examples", "Most-Tested Exam Questions"];
+    await runGenCountdown("Building Study Pack…", [
+      "Checking syllabus category: " + selCat,
+      "Scanning uploaded Astral books",
+      "Selecting high-yield subtopics",
+      "Saving study pack locally"
+    ], async () => {
+      const bookCtx = store.books.length ? " Consider uploaded books: " + store.books.map((b) => b.name).join(", ") : "";
+      try {
+        const rep = await callForgeAI(`Give 5 high-yield, most-tested syllabus subtopics for "${topic}" (${selCat}, ${year}).${bookCtx} Return JSON string array only.`);
+        const parsed = JSON.parse(rep.replace(/```json|```/g, "").trim());
+        if (Array.isArray(parsed) && parsed.length) outline = parsed.slice(0, 6).map(String);
+      } catch {}
+    });
     store.packs.push({ name: topic, topic: selCat + " • " + year, outline });
-    saveStore(); renderPacks(); toast("Study Pack ready!");
+    saveStore(); renderPacks(); toast("Study Pack ready — tap any topic to read!");
   }
 
   // Real drag-and-drop Cloudinary upload + Firebase sync
@@ -5031,12 +5229,6 @@ Engineering & LaTeX standards:
     curUni = ov.querySelector("#ahUni").value.trim() || store.uni;
     curName = ov.querySelector("#ahFullname").value.trim() || store.name;
     examViolations = 0;
-    toast("Searching public university repositories…");
-    examRepoRefs = await fetchUniversityPapers(curSubj);
-    const repoContext = examRepoRefs.length
-      ? "Reference real public university repository items:\n" + examRepoRefs.map((r) => `- ${r.source}: ${r.title}`).join("\n")
-      : "No exact repository match found; follow standard Kenyan university syllabus.";
-
     examQuestions = [
       {
         q: "QUESTION ONE (30 MARKS)",
@@ -5047,12 +5239,26 @@ Engineering & LaTeX standards:
         ]
       }
     ];
-    try {
-      const prompt = `${repoContext}\n\nCreate a realistic university ${examType} exam paper for "${curSubj}" (${curUni}, ${curYear}, Semester ${sem}). Return ONLY a valid JSON array of 3 objects: [{"q":"QUESTION ONE (30 MARKS)","subs":[{"t":"a) ...","m":"(10 marks)"}]}]. No markdown fences.`;
-      const reply = await callForgeAI(prompt, "You are a university examiner. Return ONLY valid JSON.");
-      const parsed = JSON.parse(reply.replace(/```json|```/g, "").trim());
-      if (Array.isArray(parsed) && parsed.length) examQuestions = parsed;
-    } catch {}
+    await runGenCountdown("Generating High-Quality Exam…", [
+      "Fetching Chuka, Karatina & Strathmore repos",
+      "Scanning uploaded Astral books (" + store.books.length + ")",
+      "Selecting most-set & predictable questions",
+      "Formatting marks & LaTeX equations"
+    ], async () => {
+      examRepoRefs = await fetchUniversityPapers(curSubj);
+      const repoContext = examRepoRefs.length
+        ? "Public university repository references:\n" + examRepoRefs.map((r) => `- ${r.source}: ${r.title}`).join("\n")
+        : "Follow standard East African university syllabus.";
+      const bookContext = store.books.length
+        ? "\nStudent uploaded books/notes in Astral (draw predictable questions from these topics too):\n" + store.books.map((b) => `- ${b.name}`).join("\n")
+        : "";
+      try {
+        const prompt = `${repoContext}${bookContext}\n\nGenerate the MOST-SET, HIGH-PROBABILITY, high-quality university ${examType} exam paper for "${curSubj}" (${curUni}, ${curYear}, Semester ${sem}). Use clean LaTeX math ($...$) where appropriate. Return ONLY a valid JSON array of 3 objects: [{"q":"QUESTION ONE (30 MARKS)","subs":[{"t":"a) ...","m":"(10 marks)"}]}]. No markdown fences.`;
+        const reply = await callForgeAI(prompt, "You are a senior university examiner. Return ONLY valid JSON with crisp academic questions and valid LaTeX.");
+        const parsed = JSON.parse(reply.replace(/```json|```/g, "").trim());
+        if (Array.isArray(parsed) && parsed.length) examQuestions = parsed;
+      } catch {}
+    });
     renderExamPaper();
     hideHallForms();
     ov.querySelector("#ahLiveExam").classList.remove("ah-hidden");
