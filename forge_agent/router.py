@@ -26,7 +26,7 @@ class ToolRouter:
                 "read_file_lines": pro_tools.read_file_lines,
                 "write_file": atomic_tools.write_file,
                 "edit_file": pro_tools.edit_file,
-                "delete_file": atomic_tools.delete_file,
+                "delete_file": "delete_file": pro_tools.delete_file,
                 "list_dir": atomic_tools.list_dir,
                 "find_files": pro_tools.find_files,
                 "grep_search": pro_tools.grep_search,
